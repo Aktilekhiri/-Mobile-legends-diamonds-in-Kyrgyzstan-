@@ -480,6 +480,23 @@ export const GAMES = {
     '5350_vp': { offer: '5350_vp' },
     '8700_vp': { offer: '8700_vp' },
   } },
+  lol_eu: { category: 'league_of_legends_eu', serverField: null, servers: null, type: 'gift_cards', kind: 'none', catalog: {
+    '290_rp': { offer: '290_rp' },
+    '575_rp': { offer: '575_rp' },
+    '1240_rp': { offer: '1240_rp' },
+    '2540_rp': { offer: '2540_rp' },
+    '4500_rp': { offer: '4500_rp' },
+    '6500_rp': { offer: '6500_rp' },
+    '11000_rp': { offer: '11000_rp' },
+  } },
+  lol_tr: { category: 'league_of_legends_tr', serverField: null, servers: null, type: 'gift_cards', kind: 'none', catalog: {
+    '460_rp': { offer: '460_rp' },
+    '1005_rp': { offer: '1005_rp' },
+    '2105_rp': { offer: '2105_rp' },
+    '3625_rp': { offer: '3625_rp' },
+    '5295_rp': { offer: '5295_rp' },
+    '10875_rp': { offer: '10875_rp' },
+  } },
   whiteout: { category: 'whiteout_survival', serverField: null, servers: null, catalog: {
     '99_frost_stars': { offer: '99_frost_stars' },
     '299_frost_stars': { offer: '299_frost_stars' },
@@ -592,7 +609,7 @@ export function loadCosts(env) {
   if (_costsLoaded) return;
   let m = {};
   // секрет не больше 5 КБ: себестоимость лежит в нескольких секретах CATALOG_COSTS, CATALOG_COSTS2, ...
-  for (const nm of ['CATALOG_COSTS', 'CATALOG_COSTS2', 'CATALOG_COSTS3', 'CATALOG_COSTS4', 'CATALOG_COSTS5', 'CATALOG_COSTS6', 'CATALOG_COSTS7']) {
+  for (const nm of ['CATALOG_COSTS', 'CATALOG_COSTS2', 'CATALOG_COSTS3', 'CATALOG_COSTS4', 'CATALOG_COSTS5', 'CATALOG_COSTS6', 'CATALOG_COSTS7', 'CATALOG_COSTS8']) {
     try { Object.assign(m, JSON.parse((env && env[nm]) || '{}') || {}); } catch (e) {}
   }
   for (const k of Object.keys(m)) {

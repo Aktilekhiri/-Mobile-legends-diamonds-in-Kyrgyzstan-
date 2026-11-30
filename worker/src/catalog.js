@@ -219,6 +219,7 @@ export const GAMES = {
     '1166_diamonds': { offer: '1166_diamonds' },
     '2398_diamonds': { offer: '2398_diamonds' },
     '6160_diamonds': { offer: '6160_diamonds' },
+    'level_up_package_6': { offer: 'level_up_package_6' },
     'level_up_package_10': { offer: 'level_up_package_10' },
     'level_up_package_15': { offer: 'level_up_package_15' },
     'level_up_package_20': { offer: 'level_up_package_20' },

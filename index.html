@@ -1323,7 +1323,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=112">
+<link rel="stylesheet" href="theme.css?v=113">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -1557,7 +1557,7 @@
 
 <!-- ACCOUNT -->
 <div class="page" id="page-account">
-  <div class="page-header" style="padding:30px 5% 14px;"><h1>👤 Кабинет</h1><p>Баланс, заказы и операции на одном экране</p></div>
+  <div class="page-header" style="padding:30px 5% 14px;"><h2>👤 Кабинет</h2><p>Баланс, заказы и операции на одном экране</p></div>
   <div class="ac-wrap">
     <div class="ac-prof"><img id="acAvatar" alt="" width="44" height="44" referrerpolicy="no-referrer"><div><strong id="acName"></strong><div id="acEmail" class="ac-mail"></div></div><button type="button" class="ac-out" onclick="logout()">Выйти</button></div>
     <div class="wal ac-card" id="walBox">
@@ -1588,7 +1588,7 @@
 <!-- TOPUP -->
 <!-- CATALOG -->
 <div class="page" id="page-catalog">
-  <div class="page-header" style="padding:30px 5% 14px;"><h1>🎮 Каталог</h1><p>Выберите игру или сервис</p></div>
+  <div class="page-header" style="padding:30px 5% 14px;"><h2>🎮 Каталог</h2><p>Выберите игру или сервис</p></div>
   <div class="catalog-wrap">
     <div class="cat-search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="catSearch" placeholder="Найти игру или сервис" autocomplete="off" aria-label="Поиск игры" oninput="renderCatalog()"></div>
     <div id="catList"></div>
@@ -1597,7 +1597,7 @@
 </div>
 
 <div class="page" id="page-topup">
-  <div class="page-header" style="padding:34px 5% 26px; border-bottom:1px solid var(--border);"><h1 id="topupTitle">💎 Пополнить алмазы</h1></div>
+  <div class="page-header" style="padding:34px 5% 26px; border-bottom:1px solid var(--border);"><h2 id="topupTitle">💎 Пополнить алмазы</h2></div>
   <div class="steps-bar" id="stepsBarTopup" aria-label="Шаги заказа"></div>
   <div class="topup-layout">
     <div class="form-card step-card" id="stepGame">
@@ -1726,7 +1726,7 @@
 
 <!-- PAYMENT -->
 <div class="page" id="page-payment">
-  <div class="page-header" style="padding:24px 5% 12px;"><h1>💳 Оплата</h1></div>
+  <div class="page-header" style="padding:24px 5% 12px;"><h2>💳 Оплата</h2></div>
   <div class="steps-bar" id="stepsBarPay" aria-label="Шаги заказа"></div>
   <div class="payment-layout">
     <button type="button" class="back-cat" onclick="backFromPayment()" style="align-self:flex-start">← Назад</button>
@@ -1765,20 +1765,20 @@
 
 <!-- ACCOUNTS -->
 <div class="page" id="page-accounts">
-  <div class="page-header" style="padding:30px 5% 14px;"><h1>🎮 Аккаунты</h1><p>Купить и продать игровой аккаунт через гаранта Diamond.kg · реальные скриншоты</p></div>
+  <div class="page-header" style="padding:30px 5% 14px;"><h2>🎮 Аккаунты</h2><p>Купить и продать игровой аккаунт через гаранта Diamond.kg · реальные скриншоты</p></div>
   <div class="acc-wrap" id="accountsRoot"></div>
 </div>
 
 <!-- SUPPORT -->
 <div class="page" id="page-support">
-  <div class="page-header" style="padding:30px 5% 14px;"><h1>💬 Поддержка</h1><p>Заказы 24/7 · с 00:00 до 08:00 ответим утром</p></div>
+  <div class="page-header" style="padding:30px 5% 14px;"><h2>💬 Поддержка</h2><p>Заказы 24/7 · с 00:00 до 08:00 ответим утром</p></div>
   <div class="support-layout" style="max-width:800px; margin:32px auto; padding:0 5%"><div class="sc-unified" style="background:linear-gradient(135deg,#EEF1FF,#FFFFFF); border:1px solid var(--border); border-radius:20px; padding:24px 18px; text-align:center; margin-bottom:26px"><div class="si" style="font-size:2rem">💬</div><h3 style="margin:6px 0">Свяжитесь с нами</h3><p style="color:var(--muted); margin:0 0 16px">Пишите в любой мессенджер — ответим как можно скорее</p><div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center"><a class="btn-wa" href="https://wa.me/996555920204" target="_blank" rel="noopener" style="flex:1 1 200px; justify-content:center">📲 WhatsApp</a><a class="btn-tg" href="https://t.me/DiamondKgSupport" target="_blank" rel="noopener" style="flex:1 1 200px; justify-content:center; padding:15px 26px">✈️ Telegram</a></div><div style="margin-top:14px; color:var(--muted); font-size:.95rem">+996 555 920 204 · @DiamondKgSupport</div></div><div class="faq-list"><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Как оформить заказ?</span><span>▼</span></div><div class="faq-a">Выберите игру и пакет, введите ID (и сервер, если он нужен), оплатите по QR в приложении банка. После проверки оплаты заказ выдаётся на ваш аккаунт.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Нужен ли пароль от игрового аккаунта?</span><span>▼</span></div><div class="faq-a">Нет. Пароль не нужен и мы его никогда не просим: пополнение идёт только по ID игрока (для некоторых игр ещё по серверу).</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Сколько ждать зачисления?</span><span>▼</span></div><div class="faq-a">Обычно 1–5 минут после проверки оплаты.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Какие способы оплаты доступны?</span><span>▼</span></div><div class="faq-a">Оплата по QR в приложении любого банка Кыргызстана, а также из России. Цены указаны в сомах, дополнительных комиссий сверх цены пакета нет.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Можно ли пополнить аккаунт друга?</span><span>▼</span></div><div class="faq-a">Да. Нужен ID игрока и сервер друга, пароль не нужен. Внимательно проверьте данные до оплаты: заказ выдаётся именно на тот ID, который вы указали.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Можно ли исправить неправильный ID после оплаты?</span><span>▼</span></div><div class="faq-a">Если заказ ещё не выдан, сразу напишите в WhatsApp или Telegram с кодом заказа, мы постараемся исправить данные. Уже выданное на указанный ID вернуть нельзя, поэтому проверяйте ID и сервер до оплаты.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Оплата прошла, а статус не обновился. Что делать?</span><span>▼</span></div><div class="faq-a">Откройте страницу «Проверить заказ» и введите код заказа (он начинается с DK). Если статус долго не меняется, напишите в поддержку с кодом заказа и чеком.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Как получить Robux, Telegram Stars и Premium?</span><span>▼</span></div><div class="faq-a">Для них ID не нужен: после проверки оплаты на странице заказа появляется код активации. Для Telegram нужен ваш @username, чтобы активировать код на своём аккаунте. Код также сохраняется в «Истории» после входа через Google.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Где посмотреть историю заказов?</span><span>▼</span></div><div class="faq-a">Войдите через Google и откройте «История»: там все заказы с аккаунта. Без входа статус любого заказа можно проверить по коду на странице «Проверить заказ».</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Вернёте ли вы деньги?</span><span>▼</span></div><div class="faq-a">Да, если заказ невозможно выполнить (например, пакет недоступен для региона аккаунта). Мы возвращаем оплату на реквизиты, с которых вы платили.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Как запросить добавление новой игры?</span><span>▼</span></div><div class="faq-a">Напишите нам в WhatsApp +996 555 920 204 или Telegram @DiamondKgSupport: какую игру и какие пакеты вы хотите. Мы проверим, можем ли мы её добавить.</div></div></div></div>
 </div>
 
 <!-- ORDER STATUS -->
 <!-- ORDERS HISTORY -->
 <div class="page" id="page-order"><div class="op-wrap"><button type="button" class="op-back" onclick="showPage('orders')">← Мои заказы</button><div id="opBox"><div class="orders-empty">Загружаем заказ…</div></div></div></div>
-<div class="page" id="page-orders"><div class="page-header"><h1>📋 История заказов</h1></div><div style="max-width:800px; margin:32px auto; padding:0 5%"><div class="code-check"><label for="statusCode">🔎 Проверить заказ по коду</label><div class="cc-row"><input type="text" class="input-field" id="statusCode" placeholder="DK-1042" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9-]/g,'')" onkeydown="if(event.key==='Enter')checkOrderStatus()"><button type="button" class="btn-primary" id="statusBtn" onclick="checkOrderStatus()">Проверить</button></div><div id="statusResult" aria-live="polite"></div></div><div id="ordersList"></div><p id="noOrdersMsg" style="text-align:center; color:var(--muted)">Нет заказов. Пополните алмазы!</p></div></div>
+<div class="page" id="page-orders"><div class="page-header"><h2>📋 История заказов</h2></div><div style="max-width:800px; margin:32px auto; padding:0 5%"><div class="code-check"><label for="statusCode">🔎 Проверить заказ по коду</label><div class="cc-row"><input type="text" class="input-field" id="statusCode" placeholder="DK-1042" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9-]/g,'')" onkeydown="if(event.key==='Enter')checkOrderStatus()"><button type="button" class="btn-primary" id="statusBtn" onclick="checkOrderStatus()">Проверить</button></div><div id="statusResult" aria-live="polite"></div></div><div id="ordersList"></div><p id="noOrdersMsg" style="text-align:center; color:var(--muted)">Нет заказов. Пополните алмазы!</p></div></div>
 
 
 

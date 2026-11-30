@@ -1283,3 +1283,29 @@ html[data-theme="blue"] .first-warn,html[data-theme="dark"] .first-warn{backgrou
 html[data-theme="blue"] .first-warn p,html[data-theme="dark"] .first-warn p,html[data-theme="blue"] .first-warn strong,html[data-theme="dark"] .first-warn strong{color:var(--text)!important}
 html[data-theme="blue"] .id-ok,html[data-theme="dark"] .id-ok,html[data-theme="blue"] .id-ok span,html[data-theme="dark"] .id-ok span{color:var(--text)!important}
 body.v2 #stepData #buyBtn{width:100%;min-height:52px;margin-top:14px}
+/* v7: светлая тема — hero всегда тёмный, меню по центру, пакеты крупнее */
+body.v2 .hero-v3{--bg:#0A1E4A;--text:#fff;--muted:#C5D3F2;--line-strong:rgba(255,255,255,.35);color:#fff}
+body.v2 .hero-v3 h1{color:#fff}
+body.v2 .hero-v3 h1 em{color:#6FB0FF}
+body.v2 .hero-v3 .hero-lead{color:#fff;opacity:.95}
+body.v2 .hero-v3 .hero-cta-group .btn-ghost{color:#fff;border-color:rgba(255,255,255,.4)}
+@media (max-width:899px){body.v2 .hero-v3{background:linear-gradient(180deg,rgba(10,30,74,0) 0%,rgba(10,30,74,.15) 45%,#0A1E4A 82%),url(/img/home/hero-bg.webp) 68% top/cover no-repeat,#0A1E4A!important}}
+html[data-theme="light"] body.v2 .sec-title{color:#1f2d52}
+html[data-theme="light"] body.v2 .sec-title em{color:#2563EB}
+html[data-theme="light"] .hp-row b,html[data-theme="light"] .hp-t{color:#1f2d52}
+@media (min-width:900px){
+body.v2 nav .nav-links{flex:1 1 auto;justify-content:center;position:relative;padding-right:150px}
+body.v2 nav .prof-wrap{position:absolute;right:0;top:50%;transform:translateY(-50%);margin:0}
+}
+@media (min-width:1000px){
+.hp-card{padding:16px}
+.hp-card img{height:112px;margin-bottom:12px}
+.hp-t{font-size:1.02rem}.hp-s{font-size:.9rem;margin-bottom:12px}
+.hp-row{flex-direction:column;align-items:stretch;gap:10px}
+.hp-row b{font-size:1.3rem}
+.hp-row button{padding:11px 12px;font-size:.95rem}
+}
+@media (max-width:639px){.hp-grid .hp-card:nth-child(5){display:none}}
+html:not([data-theme="blue"]):not([data-theme="dark"]) body.v2 .sec-title{color:#24335c;font-weight:700}
+html:not([data-theme="blue"]):not([data-theme="dark"]) body.v2 .sec-title em{color:#2563EB}
+html:not([data-theme="blue"]):not([data-theme="dark"]) .hp-row b,html:not([data-theme="blue"]):not([data-theme="dark"]) .hp-t{color:#24335c}

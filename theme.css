@@ -1309,3 +1309,14 @@ body.v2 nav .prof-wrap{position:absolute;right:0;top:50%;transform:translateY(-5
 html:not([data-theme="blue"]):not([data-theme="dark"]) body.v2 .sec-title{color:#24335c;font-weight:700}
 html:not([data-theme="blue"]):not([data-theme="dark"]) body.v2 .sec-title em{color:#2563EB}
 html:not([data-theme="blue"]):not([data-theme="dark"]) .hp-row b,html:not([data-theme="blue"]):not([data-theme="dark"]) .hp-t{color:#24335c}
+/* v8: аудит — тач-цели, шапка топапа тёмная во всех темах */
+.sec-more{display:inline-flex;align-items:center;min-height:44px}
+.hp-row button{min-height:40px}
+#bn .dots button,.bn-dots button,#bnDots button{position:relative}
+#bn .dots button::after,.bn-dots button::after,#bnDots button::after{content:"";position:absolute;inset:-12px -6px}
+body.v2 .pkg-card .pkg-warn{position:absolute}
+body.v2 .pkg-card .pkg-warn::after{content:"";position:absolute;inset:-10px}
+body.v2 #page-topup .page-header{--text:#fff;--muted:#C5D3F2;background:#0A1E4A;color:#fff}
+body.v2 #page-topup .page-header h1{color:#fff}
+body.v2 #page-topup .page-header::before{opacity:.9}
+body.v2 .pkg-tab.on{background:#2563EB!important;border-color:#2563EB!important;color:#fff!important}

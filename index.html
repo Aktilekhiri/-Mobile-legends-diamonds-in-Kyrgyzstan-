@@ -1323,7 +1323,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=107">
+<link rel="stylesheet" href="theme.css?v=109">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -1497,7 +1497,7 @@
     </div></details>
   </section>
   <section class="home-pk" id="homePk">
-    <div class="sec-head"><h2 class="sec-title">Популярные <em>пакеты</em></h2><a href="#" class="sec-more" onclick="showPage('topup');return false">Все пакеты <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+    <div class="sec-head"><h2 class="sec-title">Популярные <em>пакеты</em></h2><a href="#" class="sec-more" onclick="openGame('mlbb');return false">Все пакеты <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
     <div class="hp-grid" id="hpGrid"></div>
   </section>
   <section class="home-promos">
@@ -2519,12 +2519,16 @@ function renderPackages() {
 }
 
 function homeBuy(g, k) {
-  if (g === 'mlbb') { quickBuy(k); return; }
-  changeGame(g);
-  const p = packages.find(x => x.key === k);
-  if (p && !p.out) selectPackage(p.id);
+  if (g === 'mlbb') { if (currentGame !== 'mlbb') changeGame('mlbb'); const sel = document.getElementById('regionSelect'); if (sel.value !== 'global') { sel.value = 'global'; changeRegion(); } } else changeGame(g);
+  try { showDataStep(false); } catch (e) {}
   showPage('topup');
-  setTimeout(() => { const el = document.getElementById('playerId'); if (el) el.focus({ preventScroll: true }); }, 450);
+  const p = g === 'mlbb' ? (typeof k === 'string' ? packages.find(x => x.name === k) : packages.find(x => x.type === 'diamond' && x.diam === k)) : packages.find(x => x.key === k);
+  if (p) { try { const c = pkgCat(p); if (c !== pkgTab) { pkgTab = c; renderPackages(); } } catch (e) {} }
+  setTimeout(() => {
+    document.querySelectorAll('.pkg-card.hl').forEach(c => c.classList.remove('hl'));
+    const card = p && [...document.querySelectorAll('.pkg-card')].find(c => (c.getAttribute('onclick') || '').includes("'" + p.id + "'"));
+    if (card) { card.classList.add('hl'); card.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }, 200);
 }
 function renderHomePacks() {
   const box = document.getElementById('hpGrid'); if (!box) return;

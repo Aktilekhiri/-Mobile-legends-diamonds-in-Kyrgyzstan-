@@ -1361,3 +1361,8 @@ body.v2 .bn-btn{font-size:1.05rem;padding:12px 26px;min-height:50px}
 }
 @media (min-width:1000px){body.v2 .home-promos{grid-template-columns:minmax(0,980px) minmax(360px,1fr)!important}}
 @media (min-width:1500px){body.v2 .home-promos{grid-template-columns:minmax(0,980px) minmax(420px,1fr)!important}}
+/* v13: шапка выбора пакета без обрезанного арта; подсветка выбранного из главной */
+body.v2 #page-topup .page-header{background:radial-gradient(ellipse at 88% 20%,rgba(77,155,255,.38),transparent 55%),radial-gradient(ellipse at 60% 120%,rgba(139,92,246,.25),transparent 60%),#0A1E4A;padding-top:34px!important;padding-bottom:30px!important}
+body.v2 #page-topup .page-header::before{display:none}
+.pkg-card.hl{border-color:var(--gold,#FFBA08)!important;box-shadow:0 0 0 2px var(--gold,#FFBA08),0 8px 24px rgba(255,186,8,.25)}
+.pkg-card.hl{outline:2px solid var(--gold,#FFBA08);outline-offset:2px}

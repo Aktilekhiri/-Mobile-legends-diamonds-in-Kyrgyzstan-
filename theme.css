@@ -1330,3 +1330,16 @@ body.v2 .pkg-tab.on{background:#2563EB!important;border-color:#2563EB!important;
 }
 @media (min-width:1500px){.bn-slide{min-height:320px;padding:44px 64px}}
 .bn-dots button{background:var(--muted)}
+/* v10: баннер слева, последние заказы справа */
+@media (min-width:1000px){
+body.v2 .home-promos{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px;align-items:stretch}
+body.v2 .home-promos:has(#heroFeed[hidden]){grid-template-columns:minmax(0,1fr)}
+body.v2 .home-promos .bn{display:flex;flex-direction:column;margin:0}
+body.v2 .home-promos .bn-track{flex:1}
+body.v2 .home-promos .bn-slide{min-height:360px}
+body.v2 .home-promos #heroFeed{margin:0;display:flex;flex-direction:column}
+body.v2 .home-promos #heroFeed .hf-list{flex:1}
+}
+body.v2 .home-promos #heroFeed{margin-top:18px}
+@media (min-width:1000px){body.v2 .home-promos #heroFeed{margin-top:14px}}
+@media (min-width:1000px){body.v2 .home-promos #heroFeed{margin:0!important;align-self:stretch;max-width:none;width:auto}}

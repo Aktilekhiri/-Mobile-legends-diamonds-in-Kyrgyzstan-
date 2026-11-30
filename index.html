@@ -1323,7 +1323,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=83">
+<link rel="stylesheet" href="theme.css?v=90">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -1440,71 +1440,23 @@
   <div class="urgency-bar"><span>⚡ Пополнение за 1–5 минут</span><span>🕐 24/7</span><span>🔒 Безопасно</span></div>
   <section class="hero hero-v3">
     <div class="hero-copy">
-      <div class="hero-badge">🇰🇬 Пополнение игр в Кыргызстане</div>
-      <h1>Пополняй любимые игры <em>за сомы</em></h1>
-      <p class="hero-lead">Быстро. Безопасно. 24/7</p>
+      <h1><span class="sr-only">Пополнение игр в Кыргызстане. </span>Пополняй любимые игры <em>за сомы</em></h1>
+      <p class="hero-lead"><span class="hl-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span> Быстро. Безопасно. 24/7</p>
       <div class="hero-cta-group">
-        <button class="btn-primary" onclick="showPage('catalog')">Пополнить сейчас</button>
+        <button class="btn-primary" onclick="showPage('catalog')">Пополнить сейчас <span class="bi"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
         <button class="btn-ghost" type="button" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth',block:'start'})">Как это работает</button>
       </div>
-      <div class="hero-chips" aria-label="Популярные игры"><button type="button" class="hf-chip" onclick="openGame('mlbb')"><img src="/img/games/mlbb.webp" width="22" height="22" alt="" loading="lazy" decoding="async">Mobile Legends</button><button type="button" class="hf-chip" onclick="openGame('freefire')"><img src="/img/games/freefire.webp" width="22" height="22" alt="" loading="lazy" decoding="async">Free Fire</button><button type="button" class="hf-chip" onclick="openGame('pubg')"><img src="/img/games/pubg.webp" width="22" height="22" alt="" loading="lazy" decoding="async">PUBG</button><button type="button" class="hf-chip" onclick="openGame('roblox')"><img src="/img/games/roblox.webp" width="22" height="22" alt="" loading="lazy" decoding="async">Roblox</button></div>
-      <div class="hero-trust" id="heroTrust"><span><b>24/7</b> приём заказов</span><span><b id="htDone">1–5 мин</b> <span id="htDoneL">доставка</span></span><span><b>QR</b> любого банка КР</span></div>
     </div>
-    <div class="hero-art" aria-hidden="true">
-      <img class="ha-main" src="/img/hero/heroine.webp?v=2" srcset="/img/hero/heroine-sm.webp?v=2 560w, /img/hero/heroine.webp?v=2 960w" sizes="(max-width:899px) 100vw, 46vw" width="960" height="640" alt="" fetchpriority="high" decoding="async">
-      <img class="ha-pk p1" src="/img/packs/mlbb/gem7.webp?v=2" width="96" height="96" alt="" loading="lazy" decoding="async">
-      <img class="ha-pk p2" src="/img/packs/pubg/uc-crate.webp" width="96" height="96" alt="" loading="lazy" decoding="async">
-      <img class="ha-pk p3" src="/img/packs/mlbb/sack.webp?v=2" width="80" height="80" alt="" loading="lazy" decoding="async">
-    </div>
+    <div class="hero-fx" aria-hidden="true"><img class="fx-d" src="/img/home/diamond.webp" width="154" height="106" alt="" loading="lazy" decoding="async"><img class="fx-u" src="/img/home/uc.webp" width="130" height="68" alt="" loading="lazy" decoding="async"></div>
   </section>
-  <section class="home-pk">
-    <div class="quick-buy" id="heroPacks"><div class="qb-title">Популярные пакеты</div><div class="qb-grid">
-      <button type="button" class="qb-card hot" onclick="quickBuy('Weekly Elite Pack')"><div class="qd"><img class="qd-img" src="/img/packs/mlbb/weekly-elite.webp?v=2" width="64" height="64" alt="" loading="lazy" decoding="async"> Weekly</div><div class="qp">102 Сом</div><div class="qb">Elite Pack −29%</div></button>
-      <button type="button" class="qb-card" onclick="quickBuy('Monthly Elite Pack')"><div class="qd"><img class="qd-img" src="/img/packs/mlbb/monthly-elite.webp?v=2" width="64" height="64" alt="" loading="lazy" decoding="async"> Monthly</div><div class="qp">515 Сом</div><div class="qb">Elite Pack −20%</div></button>
-      <button type="button" class="qb-card" onclick="quickBuy(1000)"><div class="qd"><img class="qd-img" src="/img/packs/mlbb/sack.webp?v=2" width="64" height="64" alt="" loading="lazy" decoding="async"> 1160</div><div class="qp">1 880 Сом</div><div class="qb">1000+160 бонус</div></button>
-      <button type="button" class="qb-card" onclick="quickBuy(2015)"><div class="qd"><img class="qd-img" src="/img/packs/mlbb/sacks.webp?v=2" width="64" height="64" alt="" loading="lazy" decoding="async"> 2398</div><div class="qp">3 675 Сом</div><div class="qb">2015+383 бонус</div></button>
-    </div><button type="button" class="qb-all" onclick="showPage('topup')">Все пакеты →</button></div>
-    <div class="quick-buy" id="heroFeed" hidden><div class="qb-title">Последние заказы</div><div class="hf-sub" id="hfSub"></div><div class="hf-list" id="hfList"></div><button type="button" class="qb-all" onclick="showPage('topup')">Пополнить игру →</button></div>
-  </section>
-  <section class="home-promos">
-  <div class="bn" id="bn" aria-roledescription="carousel">
-   <div class="bn-track" id="bnTrack">
-    <a class="bn-slide bn-game" style="--bg:url(/img/banners/gw.webp?v=3)" href="https://t.me/topupdiamondskg" target="_blank" rel="noopener"><div class="bn-tag">Розыгрыш</div><h3>3000 алмазов в подарок</h3><p>Подпишитесь на наш Telegram-канал и нажмите «Принять участие». Разыграем, когда наберём 500 подписчиков.</p><span class="bn-btn">Участвовать →</span></a>
-    <div class="bn-slide bn-game" style="--bg:url(/img/banners/mlbb.webp?v=3)"><div class="bn-tag">Пополнить у нас</div><h3>Mobile Legends</h3><p>Алмазы и пассы · оплата в сомах<br>Нет нужного пакета? Напишите нам, всё учтём</p><button type="button" class="bn-btn" onclick="openGame('mlbb')">Пополнить →</button></div>
-    <div class="bn-slide bn-game" style="--bg:url(/img/banners/pubg.webp?v=3)"><div class="bn-tag">Пополнить у нас</div><h3>PUBG Mobile</h3><p>UC, Prime и Elite Pass · оплата через банки КР</p><button type="button" class="bn-btn" onclick="openGame('pubg')">Пополнить →</button></div>
-    <div class="bn-slide bn-game" style="--bg:url(/img/banners/freefire.webp?v=3)"><div class="bn-tag">Пополнить у нас</div><h3>Free Fire</h3><p>Алмазы и подписки · оплата в сомах</p><button type="button" class="bn-btn" onclick="openGame('freefire')">Пополнить →</button></div>
-    <div class="bn-slide bn-game" style="--bg:url(/img/banners/stars.webp?v=3)"><div class="bn-tag">Telegram</div><h3>Telegram Stars</h3><p>Любое количество от 50 ⭐ · придут на ваш @username</p><button type="button" class="bn-btn" onclick="openGame('tgstars')">Купить Stars →</button></div>
-    <div class="bn-slide bn-game" style="--bg:url(/img/banners/qr.webp?v=3)"><div class="bn-tag">Оплата</div><h3>Оплата по QR за 1–5 минут</h3><p>Любое банковское приложение Кыргызстана · доставка сразу после оплаты</p><a class="bn-btn" href="/delivery/">Как это работает →</a></div>
-    <div class="bn-slide bn-game" style="--bg:url(/img/banners/cards.webp?v=3)"><div class="bn-tag">Гифт-карты</div><h3>Подарочные карты и подписки</h3><p>Steam, Google Play, Apple, Netflix, Discord и другие</p><button type="button" class="bn-btn" onclick="setCatTab('gift');document.getElementById('catList').scrollIntoView({behavior:'smooth',block:'start'})">Смотреть →</button></div>
-   </div>
-   <div class="bn-dots" id="bnDots" role="tablist"></div>
-  <details class="promo-box" id="promo">
-    <summary>🎁 У меня есть промокод</summary>
-    <button type="button" class="bn-close" onclick="bnPromoClose()" aria-label="Закрыть">✕</button>
-    <p class="pm-help">Промокод даёт бесплатный Weekly Diamond Pass для Mobile Legends. Работает только для Global-аккаунтов. Один код — одно использование.</p>
-    <form id="promoForm" onsubmit="return redeemPromoForm(event)" novalidate>
-      <label for="pmCode">Промокод</label>
-      <input type="text" class="input-field" id="pmCode" placeholder="DKG-XXXXXX" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
-      <label for="pmId">ID игрока</label>
-      <input type="text" class="input-field" id="pmId" placeholder="598505997" inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')">
-      <label for="pmZone">Zone ID</label>
-      <input type="text" class="input-field" id="pmZone" placeholder="8403" inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')">
-      <button type="submit" class="btn-primary" id="pmBtn">Получить Weekly Pass</button>
-      <div class="pm-msg" id="pmMsg" role="status" aria-live="polite"></div>
-    </form>
-  </details>
-  </div>
-  <style>.promo-box{margin:0 0 22px;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:0 16px}.promo-box summary{cursor:pointer;font-weight:800;padding:14px 0;min-height:44px;list-style:none}.promo-box summary::-webkit-details-marker{display:none}.promo-box[open] summary{border-bottom:1px solid var(--line)}.promo-box .pm-help{color:var(--muted);font-size:14px;margin:12px 0}.promo-box form{padding-bottom:16px}.promo-box label{display:block;font-weight:700;font-size:14px;margin:6px 0}.promo-box .btn-primary{width:100%;min-height:48px;margin-top:6px}.pm-msg{margin-top:12px;font-size:15px;line-height:1.4}.pm-msg.err{color:#C0392B}.pm-msg.ok{color:#15803D;font-weight:700}</style>
-  </section>
-  <section id="games"><div class="sec-label">Игры</div><div class="sec-divider"></div><h2 class="sec-title">Популярные <em>игры</em></h2>
+  <section id="games"><div class="sec-head"><h2 class="sec-title">Популярные <em>игры</em></h2><a href="#" class="sec-more" onclick="showPage('catalog');return false">Все игры <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
     <div class="games-feat">
-      <a class="gf-card" href="/mobile-legends-almazy/" style="--bg:url(/img/banners/mlbb.webp?v=3)"><span class="gf-badge">Популярное</span><h3>Mobile Legends</h3><p>Алмазы и Weekly Pass</p></a>
-      <a class="gf-card" href="/pubg-mobile-uc/" style="--bg:url(/img/banners/pubg.webp?v=3)"><h3>PUBG Mobile</h3><p>UC, Prime и Elite Pass</p></a>
-      <a class="gf-card" href="/free-fire-almazy/" style="--bg:url(/img/banners/freefire.webp?v=3)"><h3>Free Fire</h3><p>Алмазы и подписки</p></a>
-      <a class="gf-card" href="#" onclick="openGame('tgstars');return false" style="--bg:url(/img/banners/stars.webp?v=3)"><h3>Telegram Stars</h3><p>От 50 ⭐ на ваш @username</p></a>
+      <a class="gf-card" href="/mobile-legends-almazy/"><img src="/img/home/mlbb.webp" width="399" height="228" alt="Mobile Legends" loading="lazy" decoding="async"><span class="gf-badge">Популярное</span><span class="gf-tx"><b>Алмазы и Weekly Pass</b></span></a>
+      <a class="gf-card" href="/pubg-mobile-uc/"><img src="/img/home/pubg.webp" width="392" height="224" alt="PUBG Mobile" loading="lazy" decoding="async"><span class="gf-tx"><b>UC и Prime</b></span></a>
+      <a class="gf-card" href="/genshin-impact-kristally/"><img src="/img/home/genshin.webp" width="395" height="217" alt="Genshin Impact" loading="lazy" decoding="async"><span class="gf-tx"><b>Genesis Crystals</b></span></a>
+      <a class="gf-card" href="/free-fire-almazy/"><img src="/img/home/ff.webp" width="400" height="222" alt="Free Fire" loading="lazy" decoding="async"><span class="gf-tx"><b>Алмазы и подписки</b></span></a>
     </div>
-    <div class="sec-more-row"><span>Остальные игры</span><a href="#" class="sec-more" onclick="showPage('catalog');return false">Все игры →</a></div>
-    <div class="games-grid">
+    <details class="more-games"><summary>Остальные игры <span class="mg-n">показать все</span></summary><div class="games-grid">
       <a class="game-card" href="/mobile-legends-almazy/"><div class="gc-i"><img src="/img/games/mlbb.webp" width="56" height="56" alt="Mobile Legends" loading="lazy" decoding="async"></div><h3>Mobile Legends</h3><p>Алмазы, Weekly Pass, Twilight Pass</p></a>
       <a class="game-card" href="/pubg-mobile-uc/"><div class="gc-i"><img src="/img/games/pubg.webp" width="56" height="56" alt="PUBG Mobile" loading="lazy" decoding="async"></div><h3>PUBG Mobile</h3><p>UC, Prime, Elite Pass</p></a>
       <a class="game-card" href="/free-fire-almazy/"><div class="gc-i"><img src="/img/games/freefire.webp" width="56" height="56" alt="Free Fire" loading="lazy" decoding="async"></div><h3>Free Fire</h3><p>Алмазы и подписки</p></a>
@@ -1538,16 +1490,65 @@
       <a class="game-card" href="/nintendo-eshop-kyrgyzstan/"><div class="gc-i"><img src="/img/games/nintendo.webp" width="56" height="56" alt="Nintendo eShop Card" loading="lazy" decoding="async"></div><h3>Nintendo eShop Card</h3><p>Карты США</p></a>
       <a class="game-card" href="/valorant-vp-kyrgyzstan/"><div class="gc-i"><img src="/img/games/valorant.webp" width="56" height="56" alt="Valorant VP" loading="lazy" decoding="async"></div><h3>Valorant VP</h3><p>Коды VP, регион RU</p></a>
       <a class="game-card" href="/fortnite-gift-card-kyrgyzstan/"><div class="gc-i"><img src="/img/games/fortnite.webp" width="56" height="56" alt="Fortnite Gift Card" loading="lazy" decoding="async"></div><h3>Fortnite Gift Card</h3><p>Карты региона ЕС</p></a>
-    </div></section>
-  <section id="payways"><div class="sec-label">Оплата</div><div class="sec-divider"></div><h2 class="sec-title">Способы <em>оплаты</em></h2><p class="pw-sub">Платите в сомах по QR из приложения своего банка. <a href="/delivery/">Как проходит оплата</a></p><div class="pw-box"><div class="pw-head"><b>Кыргызстан</b><span>валюта: сом</span></div><div class="pw-grid"><div class="pw-t mb"><img src="/img/pay/mbank.webp" width="44" height="44" alt="" loading="lazy"><b>MBANK</b></div><div class="pw-t ob"><img src="/img/pay/obank.webp" width="44" height="44" alt="" loading="lazy"><b>O!Bank</b></div><div class="pw-t bk"><img src="/img/pay/bakai.webp" width="44" height="44" alt="" loading="lazy"><b>Бакай</b></div><div class="pw-t any"><img src="/img/pay/qr.webp" width="44" height="44" alt="" loading="lazy"><b>и любой банк КР</b></div></div></div></section>
-  <section><div class="sec-label">Доверие</div><div class="sec-divider"></div><h2 class="sec-title">Почему нам <em>доверяют</em></h2><div class="trust-grid"><div class="trust-card reveal reveal-delay-2"><div class="trust-icon">🕐</div><h3>24/7 без выходных</h3><p>Заказы принимаем и выдаём в любое время.</p></div><div class="trust-card reveal reveal-delay-3"><div class="trust-icon">🔒</div><h3>Без пароля</h3><p>Только ID игрока.</p></div><div class="trust-card reveal reveal-delay-4"><div class="trust-icon">💸</div><h3>Гарантия возврата</h3><p>Вернём деньги при ошибке.</p></div></div></section>
-  <section id="reviews"><div class="sec-label">Отзывы</div><div class="sec-divider"></div><h2 class="sec-title">Что пишут <em>клиенты</em></h2>
+    </div></details>
+  </section>
+  <section class="home-pk" id="homePk">
+    <div class="sec-head"><h2 class="sec-title">Популярные <em>пакеты</em></h2><a href="#" class="sec-more" onclick="showPage('topup');return false">Все пакеты <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+    <div class="hp-grid" id="hpGrid"></div>
+    <div class="quick-buy" id="heroFeed" hidden><div class="qb-title">Последние заказы</div><div class="hf-sub" id="hfSub"></div><div class="hf-list" id="hfList"></div><button type="button" class="qb-all" onclick="showPage('topup')">Пополнить игру →</button></div>
+  </section>
+  <section class="home-promos">
+  <div class="bn" id="bn" aria-roledescription="carousel">
+   <div class="bn-track" id="bnTrack">
+    <a class="bn-slide bn-game" style="--bg:url(/img/banners/gw.webp?v=3)" href="https://t.me/topupdiamondskg" target="_blank" rel="noopener"><div class="bn-tag">Розыгрыш</div><h3>3000 алмазов в подарок</h3><p>Подпишитесь на наш Telegram-канал и нажмите «Принять участие». Разыграем, когда наберём 500 подписчиков.</p><span class="bn-btn">Участвовать →</span></a>
+    <div class="bn-slide bn-game" style="--bg:url(/img/banners/mlbb.webp?v=3)"><div class="bn-tag">Пополнить у нас</div><h3>Mobile Legends</h3><p>Алмазы и пассы · оплата в сомах<br>Нет нужного пакета? Напишите нам, всё учтём</p><button type="button" class="bn-btn" onclick="openGame('mlbb')">Пополнить →</button></div>
+    <div class="bn-slide bn-game" style="--bg:url(/img/banners/pubg.webp?v=3)"><div class="bn-tag">Пополнить у нас</div><h3>PUBG Mobile</h3><p>UC, Prime и Elite Pass · оплата через банки КР</p><button type="button" class="bn-btn" onclick="openGame('pubg')">Пополнить →</button></div>
+    <div class="bn-slide bn-game" style="--bg:url(/img/banners/freefire.webp?v=3)"><div class="bn-tag">Пополнить у нас</div><h3>Free Fire</h3><p>Алмазы и подписки · оплата в сомах</p><button type="button" class="bn-btn" onclick="openGame('freefire')">Пополнить →</button></div>
+    <div class="bn-slide bn-game" style="--bg:url(/img/banners/stars.webp?v=3)"><div class="bn-tag">Telegram</div><h3>Telegram Stars</h3><p>Любое количество от 50 ⭐ · придут на ваш @username</p><button type="button" class="bn-btn" onclick="openGame('tgstars')">Купить Stars →</button></div>
+    <div class="bn-slide bn-game" style="--bg:url(/img/banners/qr.webp?v=3)"><div class="bn-tag">Оплата</div><h3>Оплата по QR за 1–5 минут</h3><p>Любое банковское приложение Кыргызстана · доставка сразу после оплаты</p><a class="bn-btn" href="/delivery/">Как это работает →</a></div>
+    <div class="bn-slide bn-game" style="--bg:url(/img/banners/cards.webp?v=3)"><div class="bn-tag">Гифт-карты</div><h3>Подарочные карты и подписки</h3><p>Steam, Google Play, Apple, Netflix, Discord и другие</p><button type="button" class="bn-btn" onclick="setCatTab('gift');document.getElementById('catList').scrollIntoView({behavior:'smooth',block:'start'})">Смотреть →</button></div>
+   </div>
+   <div class="bn-dots" id="bnDots" role="tablist"></div>
+  <details class="promo-box" id="promo">
+    <summary>🎁 У меня есть промокод</summary>
+    <button type="button" class="bn-close" onclick="bnPromoClose()" aria-label="Закрыть">✕</button>
+    <p class="pm-help">Промокод даёт бесплатный Weekly Diamond Pass для Mobile Legends. Работает только для Global-аккаунтов. Один код — одно использование.</p>
+    <form id="promoForm" onsubmit="return redeemPromoForm(event)" novalidate>
+      <label for="pmCode">Промокод</label>
+      <input type="text" class="input-field" id="pmCode" placeholder="DKG-XXXXXX" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <label for="pmId">ID игрока</label>
+      <input type="text" class="input-field" id="pmId" placeholder="598505997" inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')">
+      <label for="pmZone">Zone ID</label>
+      <input type="text" class="input-field" id="pmZone" placeholder="8403" inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')">
+      <button type="submit" class="btn-primary" id="pmBtn">Получить Weekly Pass</button>
+      <div class="pm-msg" id="pmMsg" role="status" aria-live="polite"></div>
+    </form>
+  </details>
+  </div>
+  <style>.promo-box{margin:0 0 22px;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:0 16px}.promo-box summary{cursor:pointer;font-weight:800;padding:14px 0;min-height:44px;list-style:none}.promo-box summary::-webkit-details-marker{display:none}.promo-box[open] summary{border-bottom:1px solid var(--line)}.promo-box .pm-help{color:var(--muted);font-size:14px;margin:12px 0}.promo-box form{padding-bottom:16px}.promo-box label{display:block;font-weight:700;font-size:14px;margin:6px 0}.promo-box .btn-primary{width:100%;min-height:48px;margin-top:6px}.pm-msg{margin-top:12px;font-size:15px;line-height:1.4}.pm-msg.err{color:#C0392B}.pm-msg.ok{color:#15803D;font-weight:700}</style>
+  </section>
+  <section class="why-v3"><div class="sec-head"><h2 class="sec-title">Почему выбирают <em>Diamond.kg</em></h2></div><div class="why-grid"><div class="why-card"><div class="why-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div><div><h3>1–5 минут</h3><p>Быстрое пополнение</p></div></div><div class="why-card"><div class="why-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div><div><h3>Без пароля</h3><p>Только ID игрока</p></div></div><div class="why-card"><div class="why-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div><div><h3>24/7</h3><p>Приём заказов</p></div></div><div class="why-card"><div class="why-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></div><div><h3>Оплата в сомах</h3><p>Банки Кыргызстана</p></div></div></div></section>
+  <section id="how" class="how-v3"><div class="sec-head"><h2 class="sec-title">Как это <em>работает?</em></h2></div><div class="steps-grid"><div class="step-card"><div class="step-num">1</div><div class="st-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4a2 2 0 0 1 1.4-.6h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.3A4 4 0 0 0 17.3 5z"/></svg></div><h3>Выбираете игру</h3></div><div class="step-card"><div class="step-num">2</div><div class="st-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h3M15 13h3M6 16c.5-1.5 5.5-1.5 6 0"/></svg></div><h3>Указываете ID</h3></div><div class="step-card"><div class="step-num">3</div><div class="st-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4"/></svg></div><h3>Оплачиваете через QR</h3></div><div class="step-card"><div class="step-num">4</div><div class="st-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Получаете валюту</h3></div></div></section>
+  <div class="home-duo">
+  <section id="reviews"><div class="sec-head"><h2 class="sec-title">Отзывы <em>покупателей</em></h2></div>
     <div id="liveReviews" class="live-reviews" hidden></div>
   </section>
-  <section class="why-v3"><div class="sec-label">Преимущества</div><div class="sec-divider"></div><h2 class="sec-title">Почему <em>Diamond.kg</em></h2><div class="why-grid"><div class="why-card"><div class="why-ic">⚡</div><h3>Быстрое пополнение</h3><p>Обычно 1–5 минут после оплаты</p></div><div class="why-card"><div class="why-ic">🛡️</div><h3>Безопасная покупка</h3><p>Пароль не нужен, только ID игрока</p></div><div class="why-card"><div class="why-ic">🕐</div><h3>Приём заказов 24/7</h3><p>Без выходных и праздников</p></div><div class="why-card"><div class="why-ic">💳</div><h3>Оплата в сомах</h3><p>Любой банк КР и QR из России</p></div></div></section>
-  <section id="how" class="how-v3"><div class="sec-label">Процесс</div><div class="sec-divider"></div><h2 class="sec-title">Как <em>работает</em></h2><div class="steps-grid"><div class="step-card"><div class="step-num">1</div><h3>Выбираете игру</h3><p>MLBB, PUBG, Free Fire и другие</p></div><div class="step-card"><div class="step-num">2</div><h3>Указываете ID игрока</h3><p>ID и сервер из профиля, пароль не нужен</p></div><div class="step-card"><div class="step-num">3</div><h3>Оплачиваете через QR</h3><p>В приложении любого банка КР</p></div><div class="step-card"><div class="step-num">4</div><h3>Получаете валюту</h3><p>Обычно через 1–5 минут</p></div></div></section>
-  <section id="faq"><div class="sec-label">FAQ</div><div class="sec-divider"></div><h2 class="sec-title">Частые <em>вопросы</em></h2><div class="faq-list" style="max-width:800px; margin:0 auto"><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Как оформить заказ?</span><span>▼</span></div><div class="faq-a">Выберите игру и пакет, введите ID (и сервер, если он нужен), оплатите по QR в приложении банка. После проверки оплаты заказ выдаётся на ваш аккаунт.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Нужен ли пароль от игрового аккаунта?</span><span>▼</span></div><div class="faq-a">Нет. Пароль не нужен и мы его никогда не просим: пополнение идёт только по ID игрока (для некоторых игр ещё по серверу).</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Сколько ждать зачисления?</span><span>▼</span></div><div class="faq-a">Обычно 1–5 минут после проверки оплаты.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Какие способы оплаты доступны?</span><span>▼</span></div><div class="faq-a">Оплата по QR в приложении любого банка Кыргызстана, а также из России. Цены указаны в сомах, дополнительных комиссий сверх цены пакета нет.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Можно ли пополнить аккаунт друга?</span><span>▼</span></div><div class="faq-a">Да. Нужен ID игрока и сервер друга, пароль не нужен. Внимательно проверьте данные до оплаты: заказ выдаётся именно на тот ID, который вы указали.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Можно ли исправить неправильный ID после оплаты?</span><span>▼</span></div><div class="faq-a">Если заказ ещё не выдан, сразу напишите в WhatsApp или Telegram с кодом заказа, мы постараемся исправить данные. Уже выданное на указанный ID вернуть нельзя, поэтому проверяйте ID и сервер до оплаты.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Оплата прошла, а статус не обновился. Что делать?</span><span>▼</span></div><div class="faq-a">Откройте страницу «Проверить заказ» и введите код заказа (он начинается с DK). Если статус долго не меняется, напишите в поддержку с кодом заказа и чеком.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Как получить Robux, Telegram Stars и Premium?</span><span>▼</span></div><div class="faq-a">Для них ID не нужен: после проверки оплаты на странице заказа появляется код активации. Для Telegram нужен ваш @username, чтобы активировать код на своём аккаунте. Код также сохраняется в «Истории» после входа через Google.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Где посмотреть историю заказов?</span><span>▼</span></div><div class="faq-a">Войдите через Google и откройте «История»: там все заказы с аккаунта. Без входа статус любого заказа можно проверить по коду на странице «Проверить заказ».</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Вернёте ли вы деньги?</span><span>▼</span></div><div class="faq-a">Да, если заказ невозможно выполнить (например, пакет недоступен для региона аккаунта). Мы возвращаем оплату на реквизиты, с которых вы платили.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Как запросить добавление новой игры?</span><span>▼</span></div><div class="faq-a">Напишите нам в WhatsApp +996 555 920 204 или Telegram @DiamondKgSupport: какую игру и какие пакеты вы хотите. Мы проверим, можем ли мы её добавить.</div></div></div></section>
-  <section class="final-cta sup-v3"><div class="sup-box"><div class="sup-tx"><h2 class="sec-title">Не нашли нужную игру или пакет?<br><em>Мы поможем!</em></h2><p>Напишите нам, подберём и оформим вручную.</p></div><div class="sup-btns"><a class="sup-wa" href="https://wa.me/996555920204" target="_blank" rel="noopener">Написать в WhatsApp</a><a class="sup-tg" href="https://t.me/DiamondKgSupport" target="_blank" rel="noopener">Написать в Telegram</a></div></div></section>
+  <section id="payways"><div class="sec-head"><h2 class="sec-title">Способы <em>оплаты</em></h2></div><p class="pw-sub">Платите в сомах по QR из приложения своего банка. <a href="/delivery/">Как проходит оплата</a></p><div class="pw-box"><div class="pw-head"><b>Кыргызстан</b><span>валюта: сом</span></div><div class="pw-grid"><div class="pw-t mb"><img src="/img/pay/mbank.webp" width="44" height="44" alt="" loading="lazy"><b>MBANK</b></div><div class="pw-t ob"><img src="/img/pay/obank.webp" width="44" height="44" alt="" loading="lazy"><b>O!Bank</b></div><div class="pw-t bk"><img src="/img/pay/bakai.webp" width="44" height="44" alt="" loading="lazy"><b>Бакай</b></div><div class="pw-t any"><img src="/img/pay/qr.webp" width="44" height="44" alt="" loading="lazy"><b>и любой банк КР</b></div></div></div></section>
+  </div>
+  <section><h2 class="sec-title">Почему нам <em>доверяют</em></h2><div class="trust-grid"><div class="trust-card reveal reveal-delay-2"><div class="trust-icon">🕐</div><h3>24/7 без выходных</h3><p>Заказы принимаем и выдаём в любое время.</p></div><div class="trust-card reveal reveal-delay-3"><div class="trust-icon">🔒</div><h3>Без пароля</h3><p>Только ID игрока.</p></div><div class="trust-card reveal reveal-delay-4"><div class="trust-icon">💸</div><h3>Гарантия возврата</h3><p>Вернём деньги при ошибке.</p></div></div></section>
+  <section id="faq"><h2 class="sec-title">Частые <em>вопросы</em></h2><div class="faq-list" style="max-width:800px; margin:0 auto"><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Как оформить заказ?</span><span>▼</span></div><div class="faq-a">Выберите игру и пакет, введите ID (и сервер, если он нужен), оплатите по QR в приложении банка. После проверки оплаты заказ выдаётся на ваш аккаунт.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Нужен ли пароль от игрового аккаунта?</span><span>▼</span></div><div class="faq-a">Нет. Пароль не нужен и мы его никогда не просим: пополнение идёт только по ID игрока (для некоторых игр ещё по серверу).</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Сколько ждать зачисления?</span><span>▼</span></div><div class="faq-a">Обычно 1–5 минут после проверки оплаты.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Какие способы оплаты доступны?</span><span>▼</span></div><div class="faq-a">Оплата по QR в приложении любого банка Кыргызстана, а также из России. Цены указаны в сомах, дополнительных комиссий сверх цены пакета нет.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Можно ли пополнить аккаунт друга?</span><span>▼</span></div><div class="faq-a">Да. Нужен ID игрока и сервер друга, пароль не нужен. Внимательно проверьте данные до оплаты: заказ выдаётся именно на тот ID, который вы указали.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Можно ли исправить неправильный ID после оплаты?</span><span>▼</span></div><div class="faq-a">Если заказ ещё не выдан, сразу напишите в WhatsApp или Telegram с кодом заказа, мы постараемся исправить данные. Уже выданное на указанный ID вернуть нельзя, поэтому проверяйте ID и сервер до оплаты.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Оплата прошла, а статус не обновился. Что делать?</span><span>▼</span></div><div class="faq-a">Откройте страницу «Проверить заказ» и введите код заказа (он начинается с DK). Если статус долго не меняется, напишите в поддержку с кодом заказа и чеком.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Как получить Robux, Telegram Stars и Premium?</span><span>▼</span></div><div class="faq-a">Для них ID не нужен: после проверки оплаты на странице заказа появляется код активации. Для Telegram нужен ваш @username, чтобы активировать код на своём аккаунте. Код также сохраняется в «Истории» после входа через Google.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Где посмотреть историю заказов?</span><span>▼</span></div><div class="faq-a">Войдите через Google и откройте «История»: там все заказы с аккаунта. Без входа статус любого заказа можно проверить по коду на странице «Проверить заказ».</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Вернёте ли вы деньги?</span><span>▼</span></div><div class="faq-a">Да, если заказ невозможно выполнить (например, пакет недоступен для региона аккаунта). Мы возвращаем оплату на реквизиты, с которых вы платили.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)"><span>Как запросить добавление новой игры?</span><span>▼</span></div><div class="faq-a">Напишите нам в WhatsApp +996 555 920 204 или Telegram @DiamondKgSupport: какую игру и какие пакеты вы хотите. Мы проверим, можем ли мы её добавить.</div></div></div></section>
+  <section class="final-cta sup-v3"><div class="sup-box"><img class="sup-girl" src="/img/home/girl.webp" width="435" height="276" alt="" loading="lazy" decoding="async"><div class="sup-tx"><h2 class="sec-title">Не нашли нужную игру или пакет?<br><em>Мы поможем!</em></h2></div><div class="sup-btns"><a class="sup-wa" href="https://wa.me/996555920204" target="_blank" rel="noopener">Написать в WhatsApp</a><a class="sup-tg" href="https://t.me/DiamondKgSupport" target="_blank" rel="noopener">Написать в Telegram</a></div></div></section>
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
 </div>
 
 <!-- ACCOUNT -->
@@ -2513,6 +2514,29 @@ function renderPackages() {
   }).join('');
 }
 
+function homeBuy(g, k) {
+  if (g === 'mlbb') { quickBuy(k); return; }
+  changeGame(g);
+  const p = packages.find(x => x.key === k);
+  if (p && !p.out) selectPackage(p.id);
+  showPage('topup');
+  setTimeout(() => { const el = document.getElementById('playerId'); if (el) el.focus({ preventScroll: true }); }, 450);
+}
+function renderHomePacks() {
+  const box = document.getElementById('hpGrid'); if (!box) return;
+  const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' сом';
+  const items = [];
+  const mb = packagesData.global || [];
+  const wk = mb.find(p => p.name === 'Weekly Elite Pack');
+  if (wk && !isOffPack('global', wk)) items.push({ img: 'diamond', t: 'Алмазы MLBB', s: 'Weekly Elite Pack', price: wk.price, disc: wk.discount, act: "homeBuy('mlbb','Weekly Elite Pack')" });
+  const big = mb.find(p => p.type === 'diamond' && p.diam === 1000 && p.bonus === 160);
+  if (big && !isOffPack('global', big)) items.push({ img: 'diamond', t: 'Алмазы MLBB', s: '(1000 + 160)', price: big.price, disc: big.discount, act: "homeBuy('mlbb',1000)" });
+  [['pubg', '60_uc', 'UC PUBG Mobile', 'uc'], ['pubg', '325_uc', 'UC PUBG Mobile', 'uc'], ['freefire', '341_diamonds', 'Алмазы Free Fire', 'diamond']].forEach(([g, k, t, img]) => {
+    const gd = gamesData[g], p = gd && gd.packs.find(x => x.k === k);
+    if (p && !isOffPack(g, p)) items.push({ img, t, s: '(' + p.amt + ')', price: p.price, act: "homeBuy('" + g + "','" + k + "')" });
+  });
+  box.innerHTML = items.map(i => '<div class="hp-card"><img src="/img/home/' + i.img + '.webp" width="154" height="106" alt="" loading="lazy" decoding="async"><div class="hp-t">' + i.t + '</div><div class="hp-s">' + i.s + '</div>' + (i.disc ? '<div class="hp-d">−' + i.disc + '%</div>' : '') + '<div class="hp-row"><b>' + fmt(i.price) + '</b><button type="button" onclick="' + i.act + '">Купить</button></div></div>').join('');
+}
 function quickBuy(diam) {
   const sel = document.getElementById('regionSelect');
   if (currentGame !== 'mlbb') changeGame('mlbb');
@@ -3772,7 +3796,6 @@ async function loadRecentOrders() {
     document.getElementById('hfSub').textContent = [d.total ? d.total + ' заказов выдано' : '', d.median_sec ? 'выдача за ' + d.median_sec + ' сек' : ''].filter(Boolean).join(' · ');
     document.getElementById('hfList').innerHTML = d.items.slice(0, 4).map(lfCard).join('');
     box.hidden = false;
-    const p = document.getElementById('heroPacks'); if (p) p.hidden = true;
   } catch (e) { /* без ленты остаются популярные пакеты */ }
 }
 async function loadLiveReviews() {
@@ -3891,10 +3914,11 @@ function loadAvailability() {
       OFF_DYN = next;
       packages = buildPackages(currentRegion);
       if (selectedPkg && !packages.some(p => p.id === selectedPkg.id)) { selectedPkg = null; document.getElementById('selectedInfo').style.display = 'none'; showDataStep(false); }
-      renderPackages(); updateBuyBtn();
+      renderPackages(); updateBuyBtn(); renderHomePacks();
     }).catch(() => {});
   } catch (e) { /* без списка показываем всё, сервер всё равно отклонит недоступный пак */ }
 }
+document.addEventListener('DOMContentLoaded', renderHomePacks);
 document.addEventListener('DOMContentLoaded', loadAvailability);
 document.addEventListener('DOMContentLoaded', loadLiveReviews); document.addEventListener('DOMContentLoaded', loadRecentOrders); // api-config.js подключён ниже
 restoreLastId();

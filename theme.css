@@ -1036,3 +1036,19 @@ html[data-theme="dark"] .hist-st.bad,html[data-theme="blue"] .hist-st.bad{backgr
 .lv-box{position:relative;max-height:92vh;max-width:min(92vw,420px);width:100%}.lv-box video{display:block;width:100%;max-height:88vh;border-radius:16px;background:#000}
 .lv-x{position:absolute;right:8px;top:8px;z-index:2;background:rgba(255,255,255,.85)}
 @media (max-width:420px){.lv-vid{flex-direction:row}.lv-poster{width:84px}}
+
+#heroRot{display:inline-block;transition:opacity .26s,transform .26s}#heroRot.out{opacity:0;transform:translateY(-.3em)}
+.hero-float{display:none}
+@media (min-width:900px){
+ body.v2 .hero-cta-group{align-items:center}
+ .hero-float{display:flex;gap:12px;margin-left:auto}
+ .hf-ic{width:52px;height:52px;padding:0;border:0;border-radius:14px;overflow:hidden;cursor:pointer;background:var(--card);box-shadow:0 6px 18px rgba(0,0,0,.22);animation:hfFloat 4s ease-in-out var(--d,0s) infinite;transition:box-shadow .2s}
+ .hf-ic:hover{box-shadow:0 10px 26px rgba(50,217,245,.35)}
+ .hf-ic img{display:block;width:100%;height:100%;object-fit:cover}
+}
+@keyframes hfFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes heroIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+body.v2 .hero-copy>*{animation:heroIn .6s cubic-bezier(.2,.7,.2,1) both}
+body.v2 .hero-copy>:nth-child(2){animation-delay:.07s}body.v2 .hero-copy>:nth-child(3){animation-delay:.14s}body.v2 .hero-copy>:nth-child(4){animation-delay:.21s}body.v2 .hero-copy>:nth-child(5){animation-delay:.28s}
+@media (prefers-reduced-motion:reduce){.hf-ic,body.v2 .hero-copy>*{animation:none!important}#heroRot{transition:none}}
+body.v2 .hero-cta-group .hf-ic{width:52px;min-width:52px;height:52px;padding:0;flex:none;box-shadow:0 6px 18px rgba(0,0,0,.22)}

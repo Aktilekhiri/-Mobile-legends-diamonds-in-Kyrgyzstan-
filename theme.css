@@ -1352,3 +1352,12 @@ body.v2 .bn-slide p{font-size:1rem;max-width:22em}
 @media (min-width:1000px){body.v2 .home-promos{align-items:start}body.v2 .home-promos .bn-slide{min-height:0!important}body.v2 .home-promos #heroFeed{align-self:start}}
 @media (max-width:899px){.bn-slide{background-size:cover}}
 @media (min-width:1500px){body.v2 .home-promos{grid-template-columns:minmax(0,1fr) 480px}}
+/* v12: текст внизу слева, крупнее; баннер не выше ~450px */
+@media (min-width:900px){
+body.v2 .bn-slide{justify-content:flex-end;align-items:flex-start;padding:0 44px 36px;gap:8px;background:linear-gradient(0deg,rgba(6,12,30,.88) 0%,rgba(6,12,30,.55) 38%,rgba(6,12,30,0) 62%),var(--bg) center/100% 100% no-repeat}
+body.v2 .bn-slide h3{font-size:clamp(2rem,2.8vw,3rem);max-width:none}
+body.v2 .bn-slide p{font-size:1.15rem;max-width:34em;margin-bottom:6px}
+body.v2 .bn-btn{font-size:1.05rem;padding:12px 26px;min-height:50px}
+}
+@media (min-width:1000px){body.v2 .home-promos{grid-template-columns:minmax(0,980px) minmax(360px,1fr)!important}}
+@media (min-width:1500px){body.v2 .home-promos{grid-template-columns:minmax(0,980px) minmax(420px,1fr)!important}}

@@ -1758,7 +1758,7 @@
     <div id="receiptMsg" class="receipt-msg" role="alert" aria-live="polite"></div>
     <div class="alt-send" id="altSend">Не получается приложить чек? <button type="button" class="link-btn" id="sendWhatsAppBtn" onclick="sendOrderToWhatsApp()" disabled style="opacity:0.5">Отправить через WhatsApp</button></div>
     </div>
-    <div id="successBox" class="success-box"><div class="suc-icon">✅</div><h3>Заказ отправлен!</h3><p id="successMsg">Алмазы придут через 1–5 минут после получения чека</p><div id="successDelivery" class="suc-delivery" hidden></div><div id="successWait"></div><div id="successReview" class="rv-slot"></div><div class="suc-timer" id="successTimer" aria-live="off"></div><div class="suc-code" id="successCode"></div><div class="suc-status" id="successStatus" aria-live="polite"></div><a class="btn-wa" href="https://wa.me/996555920204" target="_blank">📲 Написать в WhatsApp</a><button class="btn-secondary" onclick="showPage('topup')" style="margin-top:10px">Новый заказ</button></div></div>
+    <div id="successBox" class="success-box"><div class="suc-icon">✅</div><h3>Заказ отправлен!</h3><p id="successMsg">Алмазы придут через 1–5 минут после получения чека</p><div id="successDelivery" class="suc-delivery" hidden></div><div id="successWait"></div><div id="successReview" class="rv-slot"></div><div class="suc-timer" id="successTimer" aria-live="off"></div><div class="suc-code" id="successCode"></div><div class="suc-status" id="successStatus" aria-live="polite"></div><a class="btn-wa" href="https://wa.me/996555920204" target="_blank" rel="noopener">📲 Написать в WhatsApp</a><button class="btn-secondary" onclick="showPage('topup')" style="margin-top:10px">Новый заказ</button></div></div>
   </div>
   </div>
 </div>
@@ -3637,7 +3637,7 @@ function reviewWidget(el, orderId, secret) {
   el.innerHTML = `<div class="rv-form"><div class="dl-title">⭐ Оцените заказ</div>
     <div class="rv-stars" role="radiogroup" aria-label="Оценка">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="rv-star" data-v="${i}" role="radio" aria-checked="false" aria-label="${i} из 5">★</button>`).join('')}</div>
     <label>ВАШ ОТЗЫВ</label><textarea class="input-field rv-text" maxlength="600" rows="3" placeholder="Как прошёл заказ? Быстро ли пришло?"></textarea>
-    <label>ИМЯ (ПОКАЖЕМ ВМЕСТЕ С ОТЗЫВОМ)</label><input type="text" class="input-field rv-name" maxlength="30" value="${esc(defName)}" placeholder="Например, Айбек" autocomplete="given-name">
+    <label>ИМЯ (ПОКАЖЕМ ВМЕСТЕ С ОТЗЫВОМ)</label><input type="text" class="input-field rv-name" aria-label="Имя для отзыва" maxlength="30" value="${esc(defName)}" placeholder="Например, Айбек" autocomplete="given-name">
     <button type="button" class="btn-primary btn-full rv-send" style="margin-top:10px">Отправить отзыв</button>
     <div class="rv-msg" role="alert"></div><p class="rv-note">Отзыв появится на сайте после проверки. ID, телефон и чек не публикуются.</p></div>`;
   let rating = 0;

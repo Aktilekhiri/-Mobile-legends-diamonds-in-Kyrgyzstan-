@@ -1052,3 +1052,17 @@ body.v2 .hero-copy>*{animation:heroIn .6s cubic-bezier(.2,.7,.2,1) both}
 body.v2 .hero-copy>:nth-child(2){animation-delay:.07s}body.v2 .hero-copy>:nth-child(3){animation-delay:.14s}body.v2 .hero-copy>:nth-child(4){animation-delay:.21s}body.v2 .hero-copy>:nth-child(5){animation-delay:.28s}
 @media (prefers-reduced-motion:reduce){.hf-ic,body.v2 .hero-copy>*{animation:none!important}#heroRot{transition:none}}
 body.v2 .hero-cta-group .hf-ic{width:52px;min-width:52px;height:52px;padding:0;flex:none;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+
+/* Главная: без движения, спокойный акцент */
+.dust{display:none!important}
+body.v2 .hero{position:relative}
+body.v2 .hero::before{content:'';position:absolute;left:-6%;top:-4%;width:min(720px,90%);height:420px;background:radial-gradient(ellipse at 30% 40%,rgba(46,125,237,.22),rgba(255,186,8,.07) 55%,transparent 72%);pointer-events:none;z-index:0}
+body.v2 .hero>*{position:relative;z-index:1}
+body.v2 .hero-copy>*{animation:none!important}
+.hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 0}
+.hf-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px 6px 7px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:700;font-size:.85rem;cursor:pointer}
+.hf-chip img{width:22px;height:22px;border-radius:7px;object-fit:cover}
+.hf-chip:hover{border-color:var(--accent,#2e7ded)}
+.hero-trust{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px;color:var(--muted);font-size:.85rem}
+.hero-trust b{color:var(--text);font-family:'Rajdhani',sans-serif;font-size:1.05rem}
+#dust,.dust{display:none!important}

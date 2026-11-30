@@ -1323,7 +1323,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=77">
+<link rel="stylesheet" href="theme.css?v=79">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -1445,8 +1445,10 @@
       <p class="hero-lead">Алмазы, UC и кристаллы за сомы · Оплата по QR через банки КР</p>
       <div class="hero-cta-group">
       <button class="btn-primary glow" onclick="showPage('catalog')">💎 Пополнить игру</button>
-      <div class="hero-float" aria-label="Популярные игры"><button type="button" class="hf-ic" style="--d:0.0s" onclick="openGame('mlbb')" aria-label="Mobile Legends"><img src="/img/games/mlbb.webp" width="52" height="52" alt="" loading="lazy" decoding="async"></button><button type="button" class="hf-ic" style="--d:0.7s" onclick="openGame('freefire')" aria-label="Free Fire"><img src="/img/games/freefire.webp" width="52" height="52" alt="" loading="lazy" decoding="async"></button><button type="button" class="hf-ic" style="--d:1.4s" onclick="openGame('pubg')" aria-label="PUBG Mobile"><img src="/img/games/pubg.webp" width="52" height="52" alt="" loading="lazy" decoding="async"></button><button type="button" class="hf-ic" style="--d:2.0999999999999996s" onclick="openGame('roblox')" aria-label="Roblox"><img src="/img/games/roblox.webp" width="52" height="52" alt="" loading="lazy" decoding="async"></button></div>
+      
     </div>
+      <div class="hero-chips" aria-label="Популярные игры"><button type="button" class="hf-chip" onclick="openGame('mlbb')"><img src="/img/games/mlbb.webp" width="22" height="22" alt="" loading="lazy" decoding="async">Mobile Legends</button><button type="button" class="hf-chip" onclick="openGame('freefire')"><img src="/img/games/freefire.webp" width="22" height="22" alt="" loading="lazy" decoding="async">Free Fire</button><button type="button" class="hf-chip" onclick="openGame('pubg')"><img src="/img/games/pubg.webp" width="22" height="22" alt="" loading="lazy" decoding="async">PUBG</button><button type="button" class="hf-chip" onclick="openGame('roblox')"><img src="/img/games/roblox.webp" width="22" height="22" alt="" loading="lazy" decoding="async">Roblox</button></div>
+      <div class="hero-trust" id="heroTrust"><span><b>24/7</b> приём заказов</span><span><b id="htDone">1–5 мин</b> <span id="htDoneL">доставка</span></span><span><b>QR</b> любого банка КР</span></div>
   <div class="bn" id="bn" aria-roledescription="carousel">
    <div class="bn-track" id="bnTrack">
     <a class="bn-slide bn-game" style="--bg:url(/img/banners/gw.webp?v=3)" href="https://t.me/topupdiamondskg" target="_blank" rel="noopener"><div class="bn-tag">Розыгрыш</div><h3>3000 алмазов в подарок</h3><p>Подпишитесь на наш Telegram-канал и нажмите «Принять участие». Разыграем, когда наберём 500 подписчиков.</p><span class="bn-btn">Участвовать →</span></a>
@@ -3751,6 +3753,7 @@ async function loadRecentOrders() {
     if (!r.ok) return;
     const d = await r.json();
     if (!(d.items || []).length) return;
+    { const a = document.getElementById('htDone'), l = document.getElementById('htDoneL'); if (a && l && d.median_sec) { a.textContent = d.median_sec + ' сек'; l.textContent = 'средняя выдача, ' + (d.total || 0) + ' заказов выдано'; } }
     document.getElementById('hfSub').textContent = [d.total ? d.total + ' заказов выдано' : '', d.median_sec ? 'выдача за ' + d.median_sec + ' сек' : ''].filter(Boolean).join(' · ');
     document.getElementById('hfList').innerHTML = d.items.slice(0, 4).map(lfCard).join('');
     box.hidden = false;

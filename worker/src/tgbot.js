@@ -232,7 +232,7 @@ async function ordersBotMessage(env, m) {
     await say(/^(off|выкл|убрать)$/i.test(t) ? 'Баннер убран' : 'Баннер на сайте: ' + t);
     return;
   }
-  const src = m.reply_to_message && m.reply_to_message.text; const id = src && (src.match(/DK(?:-\d{3,7}|[A-Z0-9]{8})/) || [])[0];
+  const src = m.reply_to_message && (m.reply_to_message.text || m.reply_to_message.caption); const id = src && (src.match(/DK(?:-\d{3,7}|[A-Z0-9]{8})/) || [])[0];
   if (!id) return;
   const r = await adminSend(env, id, m.text);
   await say(r.error ? 'Не отправлено: ' + r.error : '✅ Отправлено клиенту по заказу ' + id);

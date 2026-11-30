@@ -14,7 +14,7 @@ import { maybeSendReport } from './report.js';
 import { ipaccHandle, ipaccRemind } from './ipacc.js';
 import { financeSummary, maybeSendWeekly, maybeRemindTaxes } from './finance.js';
 import { handleTgUpdate, handleOrdersBotUpdate } from './tgbot.js';
-import { clientThread, clientSend, clientUnread, adminSend, adminThreads, adminThread, getBanner, setBanner } from './msgs.js';
+import { clientImg, adminImg, clientThread, clientSend, clientUnread, adminSend, adminThreads, adminThread, getBanner, setBanner } from './msgs.js';
 import { tgApi, webhookSecret } from './tgapi.js';
 import { defer } from './notify.js';
 import { CATALOGS, loadCosts } from './catalog.js';
@@ -180,12 +180,19 @@ export default {
         if (!sub) return err(req, 'Нужен вход', 401);
         return json(req, await clientUnread(env, sub));
       }
+      { const mi = path.match(/^\/api\/orders\/(DK(?:-\d{3,7}|[A-Z0-9]{8}))\/msgs\/(\d+)\/img$/);
+        if (mi && m === 'GET') {
+          const sub = await userFromRequest(req, env);
+          if (!sub) return err(req, 'Нужен вход', 401);
+          const im = await clientImg(env, sub, mi[1], mi[2]); if (!im) return err(req, 'Нет фото', 404);
+          return new Response(im.bytes, { headers: { ...cors(req), 'Content-Type': im.mime, 'Cache-Control': 'private, max-age=3600' } });
+        } }
       let mq = path.match(/^\/api\/orders\/(DK(?:-\d{3,7}|[A-Z0-9]{8}))\/msgs$/);
       if (mq) {
         const sub = await userFromRequest(req, env);
         if (!sub) return err(req, 'Нужен вход', 401);
         if (m === 'GET') { const r = await clientThread(env, sub, mq[1]); return r.error ? err(req, r.error, r.status || 400) : json(req, r); }
-        if (m === 'POST') { const b = await req.json().catch(() => ({})); const r = await clientSend(env, sub, mq[1], b.text); return r.error ? err(req, r.error, r.status || 400) : json(req, r, 201); }
+        if (m === 'POST') { const b = await req.json().catch(() => ({})); const r = await clientSend(env, sub, mq[1], b.text, b.img); return r.error ? err(req, r.error, r.status || 400) : json(req, r, 201); }
       }
 
       // ----- баланс клиента (нужен вход через Google) -----
@@ -426,6 +433,8 @@ export default {
         if (path === '/api/admin/chats' && m === 'GET') return json(req, await adminThreads(env));
         if (path === '/api/admin/banner' && m === 'GET') return json(req, await getBanner(env));
         if (path === '/api/admin/banner' && m === 'POST') { const b = await req.json().catch(() => ({})); return json(req, await setBanner(env, b.text)); }
+        { const mi = path.match(/^\/api\/admin\/chats\/(DK(?:-\d{3,7}|[A-Z0-9]{8}))\/img\/(\d+)$/);
+          if (mi && m === 'GET') { const im = await adminImg(env, mi[1], mi[2]); return im ? new Response(im.bytes, { headers: { ...cors(req), 'Content-Type': im.mime, 'Cache-Control': 'private, max-age=3600' } }) : err(req, 'Нет фото', 404); } }
         { const ma = path.match(/^\/api\/admin\/chats\/(DK(?:-\d{3,7}|[A-Z0-9]{8}))$/);
           if (ma && m === 'GET') { const r = await adminThread(env, ma[1]); return r.error ? err(req, r.error, 400) : json(req, r); }
           if (ma && m === 'POST') { const b = await req.json().catch(() => ({})); const r = await adminSend(env, ma[1], b.text); return r.error ? err(req, r.error, r.status || 400) : json(req, r, 201); } }

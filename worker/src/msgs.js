@@ -1,6 +1,6 @@
 // Чат по заказу (клиент ↔ владелец) и общий баннер сайта.
 // Клиент: только вошедший (Google) и только по своему заказу. Владелец отвечает из Telegram (реплаем) или из админки.
-import { notify } from './notify.js';
+import { notify, notifyPhoto, defer } from './notify.js';
 
 let ready = false;
 async function ensure(env) {
@@ -8,6 +8,7 @@ async function ensure(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS order_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT NOT NULL, side TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL, read_at INTEGER NOT NULL DEFAULT 0)").run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_order_msgs_order ON order_msgs (order_id, id)').run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS site_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL DEFAULT 0)").run();
+  try { await env.DB.prepare('ALTER TABLE order_msgs ADD COLUMN img TEXT').run(); } catch (e) { /* колонка уже есть */ }
   ready = true;
 }
 const clean = (v, n) => String(v == null ? '' : v).replace(/\s+\n/g, '\n').trim().slice(0, n);
@@ -22,21 +23,39 @@ async function ownOrder(env, sub, id) {
 export async function clientThread(env, sub, id) {
   await ensure(env);
   const o = await ownOrder(env, sub, id); if (!o) return { error: 'Заказ не найден', status: 404 };
-  const { results } = await env.DB.prepare('SELECT id, side, text, created_at FROM order_msgs WHERE order_id = ? ORDER BY id ASC LIMIT 200').bind(o.id).all();
+  const { results } = await env.DB.prepare('SELECT id, side, text, created_at, (img IS NOT NULL) AS has_img FROM order_msgs WHERE order_id = ? ORDER BY id ASC LIMIT 200').bind(o.id).all();
   await env.DB.prepare("UPDATE order_msgs SET read_at = ? WHERE order_id = ? AND side = 'a' AND read_at = 0").bind(Date.now(), o.id).run();
   return { order: { id: o.id, pkg_label: o.pkg_label, status: o.status }, msgs: results };
 }
-export async function clientSend(env, sub, id, text) {
+// Скриншот: только data-URL jpeg/png/webp до ~330 КБ (клиент сжимает в браузере)
+const IMG_RE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
+export async function clientSend(env, sub, id, text, img) {
   await ensure(env);
   const o = await ownOrder(env, sub, id); if (!o) return { error: 'Заказ не найден', status: 404 };
-  const t = clean(text, 500); if (!t) return { error: 'Пустое сообщение' };
+  const t = clean(text, 500);
+  let im = null;
+  if (img) { im = String(img); if (im.length > 450000 || !IMG_RE.test(im)) return { error: 'Не удалось прикрепить фото. Попробуйте другой скриншот' }; }
+  if (!t && !im) return { error: 'Пустое сообщение' };
   const r = await env.DB.prepare("SELECT COUNT(*) AS c FROM order_msgs WHERE order_id = ? AND side = 'c' AND created_at > ?").bind(o.id, Date.now() - 600000).first();
   if (r && r.c >= 10) return { error: 'Слишком много сообщений, подождите немного', status: 429 };
   const now = Date.now();
-  const ins = await env.DB.prepare("INSERT INTO order_msgs (order_id, side, text, created_at) VALUES (?, 'c', ?, ?)").bind(o.id, t, now).run();
-  notify(env, `💬 ${o.id} · ${o.pkg_label}\n\n${t}\n\nОтветьте реплаем на это сообщение.`);
-  return { ok: true, msg: { id: ins.meta.last_row_id, side: 'c', text: t, created_at: now } };
+  const ins = await env.DB.prepare("INSERT INTO order_msgs (order_id, side, text, created_at, img) VALUES (?, 'c', ?, ?, ?)").bind(o.id, t, now, im).run();
+  const cap = `💬 ${o.id} · ${o.pkg_label}\n\n${t || '📷 Скриншот'}\n\nОтветьте реплаем на это сообщение.`;
+  if (im) {
+    const mm = im.match(IMG_RE), bin = atob(mm[2]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    defer(env, (async () => { const ok = await notifyPhoto(env, bytes, mm[1], cap); if (ok === false) notify(env, cap + '\n(скриншот смотрите в админке, вкладка «Чат»)'); })());
+  } else notify(env, cap);
+  return { ok: true, msg: { id: ins.meta.last_row_id, side: 'c', text: t, created_at: now, has_img: im ? 1 : 0 } };
 }
+// Отдача картинки сообщения: {mime, bytes} или null
+async function imgOf(env, orderId, mid) {
+  const r = await env.DB.prepare('SELECT img FROM order_msgs WHERE id = ? AND order_id = ? AND img IS NOT NULL').bind(Number(mid) || 0, String(orderId)).first();
+  const mm = r && r.img && String(r.img).match(IMG_RE); if (!mm) return null;
+  const bin = atob(mm[2]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { mime: mm[1], bytes };
+}
+export async function clientImg(env, sub, id, mid) { await ensure(env); const o = await ownOrder(env, sub, id); return o ? imgOf(env, o.id, mid) : null; }
+export async function adminImg(env, id, mid) { await ensure(env); return ID_RE.test(String(id)) ? imgOf(env, id, mid) : null; }
 // непрочитанные ответы владельца по всем заказам клиента
 export async function clientUnread(env, sub) {
   await ensure(env);
@@ -68,7 +87,7 @@ export async function adminThreads(env) {
 export async function adminThread(env, id) {
   await ensure(env);
   if (!ID_RE.test(String(id))) return { error: 'Неверный номер заказа' };
-  const { results } = await env.DB.prepare('SELECT id, side, text, created_at FROM order_msgs WHERE order_id = ? ORDER BY id ASC LIMIT 200').bind(String(id)).all();
+  const { results } = await env.DB.prepare('SELECT id, side, text, created_at, (img IS NOT NULL) AS has_img FROM order_msgs WHERE order_id = ? ORDER BY id ASC LIMIT 200').bind(String(id)).all();
   await env.DB.prepare("UPDATE order_msgs SET read_at = ? WHERE order_id = ? AND side = 'c' AND read_at = 0").bind(Date.now(), String(id)).run();
   return { msgs: results };
 }

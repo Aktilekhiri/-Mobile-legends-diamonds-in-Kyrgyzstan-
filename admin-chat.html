@@ -45,7 +45,7 @@ button.pri{background:var(--gold);color:#0B1020}
 <script src="api-config.js"></script>
 <script>
 (function(){
-var $=function(i){return document.getElementById(i)},TK='dk_admin_token',cur='',timer=null;
+var $=function(i){return document.getElementById(i)},TK='dk_admin_token',cur='',timer=null,icache={};
 function sget(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
 function api(){return (window.DK_API||sget('dk_admin_api')||'').replace(/\/+$/,'')}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -55,10 +55,12 @@ async function call(m,p,b){var h={Authorization:'Bearer '+sget(TK)},o={method:m,
   if(!r.ok)throw new Error(d.error||('Ошибка '+r.status));return d}
 function fmt(t){return new Date(t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}
 async function list(){try{var d=await call('GET','/api/admin/chats');
-  $('threads').innerHTML=(d.threads||[]).length?d.threads.map(function(t){return '<button class="th" data-id="'+esc(t.order_id)+'"><b><span>'+esc(t.order_id)+' · '+esc(t.pkg_label||'')+'</span>'+(t.unread?'<span class="dot">'+t.unread+'</span>':'')+'</b><small>'+(t.last_side==='a'?'Вы: ':'')+esc(String(t.last_text||'').slice(0,80))+' · '+fmt(t.last_at)+'</small></button>'}).join(''):'<div class="card">Сообщений пока нет.</div>';
+  $('threads').innerHTML=(d.threads||[]).length?d.threads.map(function(t){return '<button class="th" data-id="'+esc(t.order_id)+'"><b><span>'+esc(t.order_id)+' · '+esc(t.pkg_label||'')+'</span>'+(t.unread?'<span class="dot">'+t.unread+'</span>':'')+'</b><small>'+(t.last_side==='a'?'Вы: ':'')+esc(String(t.last_text||'📷 Скриншот').slice(0,80))+' · '+fmt(t.last_at)+'</small></button>'}).join(''):'<div class="card">Сообщений пока нет.</div>';
   Array.prototype.forEach.call($('threads').querySelectorAll('.th'),function(b){b.onclick=function(){open(b.dataset.id)}})}catch(e){say(e.message)}}
 async function load(){try{var d=await call('GET','/api/admin/chats/'+cur);
-  $('tm').innerHTML=(d.msgs||[]).map(function(m){return '<div class="m '+m.side+'">'+esc(m.text).replace(/\n/g,'<br>')+'<span>'+fmt(m.created_at)+'</span></div>'}).join('')||'<div class="msg">Пока пусто</div>'}catch(e){say(e.message)}}
+  $('tm').innerHTML=(d.msgs||[]).map(function(m){return '<div class="m '+m.side+'">'+(m.has_img?'<img class="mi" data-mid="'+m.id+'" alt="Скриншот"'+(icache[m.id]?' src="'+icache[m.id]+'"':'')+' style="display:block;max-width:100%;max-height:260px;border-radius:8px;margin-bottom:5px;cursor:zoom-in">':'')+esc(m.text).replace(/\n/g,'<br>')+'<span>'+fmt(m.created_at)+'</span></div>'}).join('')||'<div class="msg">Пока пусто</div>';
+  Array.prototype.forEach.call($('tm').querySelectorAll('img.mi:not([src])'),function(im){var mid=im.dataset.mid,oid=cur;fetch(api()+'/api/admin/chats/'+oid+'/img/'+mid,{headers:{Authorization:'Bearer '+sget(TK)}}).then(function(r){return r.ok?r.blob():null}).then(function(b){if(b){icache[mid]=URL.createObjectURL(b);im.src=icache[mid]}}).catch(function(){})});
+  $('tm').onclick=function(e){if(e.target.classList.contains('mi')&&e.target.src)window.open(e.target.src)}}catch(e){say(e.message)}}
 function open(id){cur=id;$('tt').textContent='Заказ '+id;$('threads').classList.add('hidden');$('thread').classList.remove('hidden');load();clearInterval(timer);timer=setInterval(load,8000)}
 $('back').onclick=function(){cur='';clearInterval(timer);$('thread').classList.add('hidden');$('threads').classList.remove('hidden');list()};
 $('send').onclick=async function(){var t=$('tx').value.trim();if(!t||!cur)return;$('send').disabled=true;try{await call('POST','/api/admin/chats/'+cur,{text:t});$('tx').value='';say('Отправлено');await load()}catch(e){say(e.message)}$('send').disabled=false};

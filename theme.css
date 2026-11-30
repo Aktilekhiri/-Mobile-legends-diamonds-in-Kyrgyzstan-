@@ -1366,3 +1366,13 @@ body.v2 #page-topup .page-header{background:radial-gradient(ellipse at 88% 20%,r
 body.v2 #page-topup .page-header::before{display:none}
 .pkg-card.hl{border-color:var(--gold,#FFBA08)!important;box-shadow:0 0 0 2px var(--gold,#FFBA08),0 8px 24px rgba(255,186,8,.25)}
 .pkg-card.hl{outline:2px solid var(--gold,#FFBA08);outline-offset:2px}
+/* v14: узкие экраны (320px) */
+.hp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hp-card{min-width:0}.hp-card img{max-width:100%;height:auto;max-height:74px}
+@media (min-width:640px){.hp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1000px){.hp-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.hp-row{flex-wrap:wrap}.hp-row button{flex:1 1 auto}
+body.v2 .home-duo{grid-template-columns:minmax(0,1fr)}
+body.v2 .home-duo>section{min-width:0;max-width:100%}
+@media (min-width:900px){body.v2 .home-duo{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}}
+.pw-box,.pw-box *{min-width:0}.pw-t{white-space:normal;overflow-wrap:anywhere}

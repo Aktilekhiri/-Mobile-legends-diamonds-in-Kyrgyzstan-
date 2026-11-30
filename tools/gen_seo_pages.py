@@ -316,7 +316,7 @@ def faq(g):
      ("Что делать, если пополнение не пришло?", "Напишите нам в WhatsApp с кодом заказа. Если пополнение невозможно (например, указан неверный ID), мы вернём деньги."),
     ]
 CSS = """*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Nunito',system-ui,sans-serif;background:#F4F7FB;color:#101828;line-height:1.6}a{color:#0E7490}
-.wrap{max-width:900px;margin:0 auto;padding:0 16px}nav{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(16,24,40,.12);flex-wrap:wrap;gap:8px}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px;overflow-wrap:anywhere}nav{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(16,24,40,.12);flex-wrap:wrap;gap:8px}
 .logo{font-family:'Rajdhani',sans-serif;font-weight:700;font-size:1.4rem;color:#101828;text-decoration:none}.logo b{color:#0E7490}
 nav .links a{margin-left:14px;text-decoration:none;font-size:.9rem;color:#566377}h1 .gic{width:48px;height:48px;border-radius:12px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.18)}h1{display:flex;align-items:center;gap:12px;font-family:'Rajdhani',sans-serif;font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.15;margin:28px 0 10px}
 h2{font-family:'Rajdhani',sans-serif;font-size:1.5rem;margin:30px 0 10px;color:#0E7490}p{margin:8px 0;color:#344054}.lead{font-size:1.05rem}

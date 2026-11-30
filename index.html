@@ -1323,7 +1323,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=73">
+<link rel="stylesheet" href="theme.css?v=74">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -2397,7 +2397,7 @@ function setPkgTab(t) { pkgTab = t; renderPackages(); }
 
 // ===== Пометка «!» у пакетов с ограничениями =====
 const SUB_NOTE = (a, b) => 'Подписка на 30 дней. ' + a + ' + ' + b + ' ежедневно за вход в игру. Награду нужно забирать каждый день.';
-const LVL_NOTE = ['Набор повышения уровня', ['Покупается один раз на аккаунт и только если набор доступен именно вам.', 'Откройте в игре: Пополнение → Наборы повышения ур. Если кнопка пакета серая или написано «Недоступно», заказ не завершится.', 'Сначала проверьте это в игре, потом оформляйте заказ.'], ['/img/hints/ff_levelup_1.webp', '/img/hints/ff_levelup_2.webp']];
+const LVL_NOTE = ['Набор повышения уровня', ['Покупается один раз на аккаунт и только если набор доступен именно вам.', 'Откройте в игре: Пополнение → Наборы повышения ур. Если кнопка пакета серая или написано «Недоступно», заказ не завершится.', 'Сначала проверьте это в игре, потом оформляйте заказ.', 'Если заказ отменён из-за вашей ошибки (набор уже куплен или не открыт на аккаунте), деньги вернутся на баланс сайта, но возврат на карту или счёт будет невозможен.'], ['/img/hints/ff_levelup_1.webp', '/img/hints/ff_levelup_2.webp']];
 const PKG_NOTES = {
   'freefire:level_up_package_6': LVL_NOTE, 'freefire:level_up_package_10': LVL_NOTE, 'freefire:level_up_package_15': LVL_NOTE, 'freefire:level_up_package_20': LVL_NOTE, 'freefire:level_up_package_25': LVL_NOTE, 'freefire:level_up_package_30': LVL_NOTE,
   'wuwa:lunite_subscription': ['Подписка на Lunite', ['(30 дней)', 'Сразу 300 лунитов + ежедневно за вход 90 Astrite. Пропущенный день сгорает.', 'Продлить можно, только если до конца подписки осталось меньше 179 дней.']],
@@ -2450,6 +2450,16 @@ function starsCustomPick() {
   packages.push({ type:'diamond', diam:q, bonus:0, price:starsPriceOf(q), key:String(q), unit:'звёзд', region:'tgstars', id:'tgstars-custom', totalDiamonds:q });
   pickPackage('tgstars-custom');
 }
+function lvVideoCard() {
+  return '<div class="lv-vid"><button type="button" class="lv-poster" aria-label="Смотреть видео про наборы уровня" onclick="openLvVideo()"><img src="/img/hints/ff_levelup_poster.jpg?v=1" width="160" height="284" alt="" loading="lazy"><span class="lv-play" aria-hidden="true">▶</span></button><div class="lv-tx"><b>Что это за наборы</b><p>Это раздел «Наборы повышения ур.» в самой игре, а не Booyah Pass. Каждый уровень покупается отдельно и только один раз, и только если он доступен на вашем аккаунте.</p><p class="lv-warn">Если заказ отменён из-за вашей ошибки, деньги вернутся на баланс сайта, но возврат на карту или счёт будет невозможен.</p><a href="#" onclick="openLvVideo();return false">Смотреть видео: что это и как купить</a></div></div>';
+}
+function openLvVideo() {
+  let m = document.getElementById('lvVidModal');
+  if (!m) { m = document.createElement('div'); m.id = 'lvVidModal'; m.className = 'lv-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.addEventListener('click', e => { if (e.target === m) closeLvVideo(); }); document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLvVideo(); }); document.body.appendChild(m); }
+  m.innerHTML = '<div class="lv-box"><button type="button" class="pn-x lv-x" aria-label="Закрыть" onclick="closeLvVideo()">✕</button><video src="/video/ff-levelup.mp4" poster="/img/hints/ff_levelup_poster.jpg?v=1" controls autoplay playsinline preload="none"></video></div>';
+  m.classList.add('open'); document.body.style.overflow = 'hidden';
+}
+function closeLvVideo() { const m = document.getElementById('lvVidModal'); if (!m) return; const v = m.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } m.classList.remove('open'); m.innerHTML = ''; document.body.style.overflow = ''; }
 function renderPackages() {
   renderGamePromo();
   { const sc = document.getElementById('starsCustom'); if (sc) sc.hidden = currentGame !== 'tgstars'; }
@@ -2464,7 +2474,7 @@ function renderPackages() {
   const list = useTabs ? packages.filter(p => pkgCat(p) === pkgTab) : packages;
   let lastType = null, lastOut = false;
   const oneGroup = list.length > 0 && list.every(p => p.type === list[0].type);   // один тип пакетов: заголовок группы не нужен (например, Robux)
-  grid.innerHTML = list.map(p => {
+  grid.innerHTML = (currentGame === 'freefire' && pkgTab === 'Наборы уровня' ? lvVideoCard() : '') + list.map(p => {
     let head = '';
     if (!useTabs && !oneGroup && p.type !== lastType) { head = `<div class="pkg-group">${p.type === 'pass' ? 'Пассы и наборы' : (p.unit ? p.unit.charAt(0).toUpperCase() + p.unit.slice(1) : 'Алмазы')}</div>`; lastOut = false; }
     if (p.out && !lastOut) head += `<div class="pkg-group">⏳ Нет в наличии</div>`;

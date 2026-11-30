@@ -1025,3 +1025,14 @@ html[data-theme="dark"] .hist-st.bad,html[data-theme="blue"] .hist-st.bad{backgr
 .oc-img{display:block;max-width:100%;max-height:220px;border-radius:10px;margin-bottom:5px;cursor:zoom-in;background:rgba(0,0,0,.08);min-height:60px;min-width:90px}
 .oc-att{flex:none;display:inline-flex;align-items:center;justify-content:center;width:46px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:1.2rem}
 .oc-prev{display:flex;align-items:center;gap:10px;margin-top:8px}.oc-prev[hidden]{display:none}.oc-prev img{height:56px;border-radius:8px}.oc-prev button{border:0;background:var(--card-2);color:var(--text);width:30px;height:30px;border-radius:50%;cursor:pointer}
+
+.lv-vid{grid-column:1/-1;display:flex;gap:16px;align-items:center;padding:14px;margin-bottom:6px;border:1.5px dashed var(--accent);border-radius:18px;background:rgba(31,95,224,.06)}
+.lv-poster{position:relative;flex:none;width:96px;border:0;padding:0;border-radius:14px;overflow:hidden;cursor:pointer;background:#0F1830;line-height:0}
+.lv-poster img{width:100%;height:auto;display:block}
+.lv-play{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 4px 14px rgba(0,0,0,.35);line-height:1;padding-left:3px}
+.lv-tx b{display:block;font-size:1.05rem;margin-bottom:4px}.lv-tx p{margin:0 0 6px;font-size:.88rem;line-height:1.45;opacity:.85}.lv-tx .lv-warn{font-size:.8rem;opacity:.75}
+.lv-tx a{font-weight:700;font-size:.9rem;color:var(--accent);text-decoration:underline}
+.lv-modal{position:fixed;inset:0;z-index:1001;background:rgba(10,14,30,.75);display:none;align-items:center;justify-content:center;padding:16px}.lv-modal.open{display:flex}
+.lv-box{position:relative;max-height:92vh;max-width:min(92vw,420px);width:100%}.lv-box video{display:block;width:100%;max-height:88vh;border-radius:16px;background:#000}
+.lv-x{position:absolute;right:8px;top:8px;z-index:2;background:rgba(255,255,255,.85)}
+@media (max-width:420px){.lv-vid{flex-direction:row}.lv-poster{width:84px}}

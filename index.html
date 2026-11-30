@@ -2518,6 +2518,15 @@ function renderPackages() {
   }).join('');
 }
 
+const HOME_SLUG = {'mobile-legends-almazy':'mlbb','pubg-mobile-uc':'pubg','free-fire-almazy':'freefire','honor-of-kings-tokeny':'hok','genshin-impact-kristally':'genshin','wuthering-waves-lunite':'wuwa','honkai-star-rail-oneiric-shard':'hsr','zenless-zone-zero-monochrome':'zzz','blood-strike-bc':'bloodstrike','telegram-stars-kyrgyzstan':'tgstars','telegram-premium-kyrgyzstan':'tgpremium','roblox-robux-kyrgyzstan':'roblox','magic-chess-go-go-almazy':'mchess','delta-force-delta-coins':'deltaforce','marvel-rivals-lattices':'marvel','arena-breakout-bonds':'arena','whiteout-survival-frost-stars':'whiteout','lords-mobile-almazy':'lords','identity-v-echoes':'identityv','steam-gift-card-kyrgyzstan':'steam','discord-nitro-kyrgyzstan':'discord','netflix-gift-card-kyrgyzstan':'netflix','playstation-gift-card-kyrgyzstan':'psn','google-play-gift-card-kyrgyzstan':'gplay','app-store-itunes-us-kyrgyzstan':'apple_us','app-store-itunes-turkey-kyrgyzstan':'apple_tr','app-store-itunes-russia-kyrgyzstan':'apple_ru','nintendo-eshop-kyrgyzstan':'nintendo','valorant-vp-kyrgyzstan':'valorant','fortnite-gift-card-kyrgyzstan':'fortnite'};
+/* карточки игр на главной: href остаётся для SEO, обычный клик открывает выбор пакета сразу */
+document.addEventListener('click', e => {
+  const a = e.target.closest('#page-home a.gf-card, #page-home a.game-card');
+  if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  const g = HOME_SLUG[(a.getAttribute('href') || '').replace(/\//g, '')];
+  if (!g) return;
+  e.preventDefault(); openGame(g);
+});
 function homeBuy(g, k) {
   if (g === 'mlbb') { if (currentGame !== 'mlbb') changeGame('mlbb'); const sel = document.getElementById('regionSelect'); if (sel.value !== 'global') { sel.value = 'global'; changeRegion(); } } else changeGame(g);
   try { showDataStep(false); } catch (e) {}

@@ -1323,7 +1323,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=94">
+<link rel="stylesheet" href="theme.css?v=98">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -1345,18 +1345,22 @@
     <a href="#" onclick="showPage('catalog')" id="nav-catalog">Каталог</a>
     <a href="#" onclick="showPage('accounts')" id="nav-accounts">Аккаунты</a>
     <a href="#" onclick="showPage('support')" id="nav-support">Поддержка</a>
-    <a href="#reviews" onclick="goReviews(event)" id="nav-reviews">Отзывы</a>
-    <a href="#" onclick="showPage('orders')" id="nav-orders">История</a>
-    <span class="online-dot">Онлайн</span>
-    <button type="button" class="theme-btn" id="themeBtn" onclick="cycleTheme()" aria-label="Сменить тему оформления" title="Тема"><span class="tb-sw"></span></button>
-    <div class="lang-toggle"><button class="active">RU</button><button>KY</button></div>
-    <button type="button" class="user-name" id="userNameDisplay" onclick="toggleAuthModal()">👤 Войти</button>
-    <a href="#" class="nav-cta" onclick="showPage('catalog')">💎 Купить →</a>
+    <div class="prof-wrap" id="profWrap">
+      <button type="button" class="user-name prof-btn" id="userNameDisplay" aria-haspopup="true" aria-expanded="false" onclick="toggleProf(event)">👤 Войти</button>
+      <div class="prof-menu" id="profMenu" hidden>
+        <button type="button" class="pm-row pm-auth" onclick="closeProf();toggleAuthModal()">Аккаунт и вход</button>
+        <button type="button" class="nav-bal pm-bal" id="navBal" hidden onclick="closeProf();toggleAuthModal()" aria-label="Баланс">💰 Баланс: <span id="navBalV">0</span><span class="nb-s"> сом</span></button>
+        <a href="#" class="pm-row" onclick="closeProf();showPage('orders');return false" id="nav-orders">История заказов</a>
+        <a href="#reviews" class="pm-row" onclick="closeProf();goReviews(event)" id="nav-reviews">Отзывы</a>
+        <div class="pm-line"><span>Тема</span><button type="button" class="theme-btn" id="themeBtn" onclick="cycleTheme()" aria-label="Сменить тему оформления" title="Тема"><span class="tb-sw"></span></button></div>
+        <div class="pm-line"><span>Язык</span><div class="lang-toggle"><button class="active">RU</button><button>KY</button></div></div>
+        <div class="pm-line"><span>Статус</span><span class="online-dot">Онлайн</span></div>
+      </div>
+    </div>
   </div>
   <div class="lang-toggle nav-lang-m"><button class="active">RU</button><button>KY</button></div>
   <button type="button" class="theme-btn m" id="themeBtnM" onclick="cycleTheme()" aria-label="Сменить тему оформления" title="Тема"><span class="tb-sw"></span></button>
   <a href="#reviews" class="rv-btn" onclick="goReviews(event)" aria-label="Отзывы" title="Отзывы"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg></a>
-  <button type="button" class="nav-bal" id="navBal" hidden onclick="toggleAuthModal()" aria-label="Баланс">💰 <span id="navBalV">0</span><span class="nb-s"> сом</span></button>
   <button class="hamburger" onclick="toggleMenu()"><span></span><span></span><span></span></button>
 </nav>
 <div class="mobile-menu" id="mobileMenu">
@@ -2500,13 +2504,13 @@ function renderPackages() {
     lastType = p.type; lastOut = !!p.out;
     return head + `
     <div class="pkg-card ${p.popular && !p.out ? 'popular' : ''} ${p.out ? 'out' : ''} ${selectedPkg?.id === p.id ? 'selected' : ''}" ${p.out ? 'aria-disabled="true"' : `onclick="pickPackage('${p.id}')"`}>
-      ${pkgNote(p) ? `<button type="button" class="pkg-warn" aria-label="Внимание: условия пакета" onclick="event.stopPropagation();showPkgNote('${p.id}')">!</button>` : ''}
+      ${pkgNote(p) ? `<button type="button" class="pkg-warn" aria-label="Условия пакета" onclick="event.stopPropagation();showPkgNote('${p.id}')">i</button>` : ''}
       <div class="pkg-diamond">${pkgImg(p) || pkgEmoji(p)}</div>
       ${p.type === 'pass'
         ? `<div class="pkg-amount" style="font-size:0.92rem; line-height:1.25">${p.name}</div>`
         : `<div class="pkg-amount"><span>${p.totalDiamonds}</span></div>${p.unit ? `<div class="pkg-bonus" style="color:var(--muted)">${p.unit}</div>` : ''}`}
       <div class="pkg-price"><strong>${p.price.toLocaleString()} Сом</strong></div>
-      ${p.out ? `<div class="pkg-out">Нет в наличии</div>` : `<span class="pkg-buy">Купить →</span>`}
+      ${p.out ? `<div class="pkg-out">Нет в наличии</div>` : `<span class="pkg-buy">Выбрать</span>`}
       ${p.type === 'diamond' && p.bonus ? `<div class="pkg-bonus pkg-sum">= ${p.diam} + ${p.bonus} бонус</div>` : ''}
       ${p.discount ? `<div class="pkg-bonus" style="color:var(--gold)">-${p.discount}%</div>` : ''}
       ${p.note ? `<div class="pkg-bonus" style="font-size:0.68rem">${p.note}</div>` : ''}
@@ -3444,6 +3448,7 @@ function showPage(name) {
   document.body.dataset.page = name;
   { const map = { home:'home', catalog:'topup', topup:'topup', payment:'topup', orders:'orders', order:'orders', status:'orders', accounts:'accounts', account:'profile' }; document.querySelectorAll('.bn-item').forEach(b => b.classList.toggle('on', b.id === 'bn-' + map[name])); }
   window.scrollTo(0,0);
+  if (name === 'topup') setSteps(1);
   if (name === 'payment') { setSteps(2); if (getCurrentUser()) loadWallet(); else updateWalletPay(); }
   if (name === 'topup') renderPackages();
   if (name === 'catalog') renderCatalog();
@@ -3453,6 +3458,11 @@ function showPage(name) {
   if (window.DKAccounts && name !== 'accounts') DKAccounts.close();
 }
 
+function toggleProf(e){e&&e.stopPropagation();const m=document.getElementById('profMenu'),b=document.getElementById('userNameDisplay');if(!m)return;m.hidden=!m.hidden;b.setAttribute('aria-expanded',String(!m.hidden));}
+function closeProf(){const m=document.getElementById('profMenu');if(m){m.hidden=true;const b=document.getElementById('userNameDisplay');if(b)b.setAttribute('aria-expanded','false');}}
+document.addEventListener('click',e=>{if(!e.target.closest('#profWrap'))closeProf();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeProf();});
+document.addEventListener('click',e=>{const h=e.target.closest('#regionHint');if(h)h.classList.toggle('open');});
 function toggleMenu() {
   document.getElementById('mobileMenu').classList.toggle('open');
 }

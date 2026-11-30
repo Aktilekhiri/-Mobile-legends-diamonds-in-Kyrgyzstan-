@@ -1377,3 +1377,8 @@ body.v2 .home-duo>section{min-width:0;max-width:100%}
 @media (min-width:900px){body.v2 .home-duo{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}}
 .pw-box,.pw-box *{min-width:0}.pw-t{white-space:normal;overflow-wrap:anywhere}
 .page-header>h2{font-size:2em;margin:.67em 0;font-weight:700}
+
+/* v15: заголовок узких страниц стоит в одной колонке с контентом */
+@media (min-width:900px){
+  body.v2 #page-support>.page-header,body.v2 #page-orders>.page-header{max-width:800px;margin-left:auto;margin-right:auto;padding-left:5%!important;padding-right:5%!important;box-sizing:border-box}
+}

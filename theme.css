@@ -1020,3 +1020,5 @@ html[data-theme="dark"] .hist-st.wait,html[data-theme="blue"] .hist-st.wait{back
 html[data-theme="dark"] .hist-st.bad,html[data-theme="blue"] .hist-st.bad{background:rgba(248,113,113,.18);color:#fca5a5}
 
 .game-card.off{opacity:.55;filter:grayscale(1)}body.v2 .game-card.off:hover{transform:none}
+
+.pn-sheet{max-height:92vh;overflow-y:auto}.pn-cap{font-weight:700}.pn-img{display:block;width:100%;height:auto;border-radius:12px;margin:0 0 10px}

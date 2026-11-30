@@ -1382,3 +1382,10 @@ body.v2 .home-duo>section{min-width:0;max-width:100%}
 @media (min-width:900px){
   body.v2 #page-support>.page-header,body.v2 #page-orders>.page-header{max-width:800px;margin-left:auto;margin-right:auto;padding-left:5%!important;padding-right:5%!important;box-sizing:border-box}
 }
+
+/* v16: строка «Только что» в герое (только opacity) */
+.hero-tick{display:flex;align-items:center;gap:8px;margin-top:18px;font-size:14px;color:#C5D3F2;min-height:22px;flex-wrap:wrap}
+.hero-tick[hidden]{display:none}
+.hero-tick b{color:#fff}
+.hero-tick #heroTickTx{transition:opacity .25s ease}
+.hero-tick .ht-dot{width:8px;height:8px;border-radius:50%;background:#3DDC84;flex:none}

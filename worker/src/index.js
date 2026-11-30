@@ -225,8 +225,17 @@ export default {
       if (path === '/api/login' && m === 'POST') {
         if (!env.ADMIN_PASSWORD) return err(req, 'ADMIN_PASSWORD не задан в Cloudflare', 500);
         const b = await req.json().catch(() => ({}));
+        // защита от перебора: не более 5 неверных попыток с одного IP за 15 минут (счётчик в существующей promo_tries)
+        const lwho = 'adm:' + (req.headers.get('CF-Connecting-IP') || 'x').slice(0, 45);
+        try {
+          const lt = await env.DB.prepare('SELECT COUNT(*) AS c FROM promo_tries WHERE who = ? AND at > ?').bind(lwho, Date.now() - 900000).first();
+          if (lt && lt.c >= 5) return err(req, 'Слишком много попыток. Подождите 15 минут.', 429);
+        } catch (e) { /* таблицы нет: не блокируем вход */ }
         const ok = safeEqual(String(b.password || ''), String(env.ADMIN_PASSWORD));
-        if (!ok) { await new Promise(r => setTimeout(r, 1000)); return err(req, 'Неверный пароль', 401); }
+        if (!ok) {
+          try { await env.DB.prepare('INSERT INTO promo_tries (who, at) VALUES (?, ?)').bind(lwho, Date.now()).run(); } catch (e) {}
+          await new Promise(r => setTimeout(r, 1000)); return err(req, 'Неверный пароль', 401);
+        }
         return json(req, { token: await makeToken(env) });
       }
 

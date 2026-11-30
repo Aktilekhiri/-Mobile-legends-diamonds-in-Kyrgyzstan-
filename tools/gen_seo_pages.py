@@ -390,7 +390,7 @@ def page(g):
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=4"><link rel="shortcut icon" href="/favicon.ico?v=4">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Diamond.kg"><meta property="og:locale" content="ru_RU">
 <meta property="og:url" content="{url}"><meta property="og:title" content="{e(d['title'])}"><meta property="og:description" content="{e(d['desc'])}">
-<meta name="twitter:card" content="summary"><meta name="twitter:title" content="{e(d['title'])}"><meta name="twitter:description" content="{e(d['desc'])}">
+<meta property="og:image" content="https://diamond.kg/img/home/hero-bg.webp"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://diamond.kg/img/home/hero-bg.webp"><meta name="twitter:title" content="{e(d['title'])}"><meta name="twitter:description" content="{e(d['desc'])}">
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <style>{CSS}</style></head><body>

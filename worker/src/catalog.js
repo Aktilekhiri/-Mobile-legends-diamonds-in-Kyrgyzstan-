@@ -582,7 +582,7 @@ export const MAX_AUTO_COST_USD = 116; // дороже — только вруч�
 
 // Telegram Stars: любое количество (FazerCards принимает quantity от 50). Цена на сайте = ceil5(кол-во × STARS_PRICE),
 // себестоимость пропорциональна пакету «50» (секрет CATALOG_COSTS); нет cost у «50» = выдача вручную.
-export const STARS_MIN = 50, STARS_MAX = 10000, STARS_PRICE = 1.705;
+export const STARS_MIN = 50, STARS_MAX = 10000, STARS_PRICE = 1.81;
 export const starsPrice = (q) => Math.ceil(q * STARS_PRICE / 5) * 5;
 export function catEntry(region, pkg) {
   const c = (CATALOGS[region] || {})[pkg];

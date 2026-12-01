@@ -1144,3 +1144,4 @@ body.v2 .trust-icon svg,body.v2 .ficon svg{width:24px;height:24px}
 #ocModal.oc-ai .oc-att{display:none}
 .oc-call{display:block;width:100%;margin:10px 0 0;padding:11px;border:1px solid var(--border);border-radius:14px;background:var(--card-2,transparent);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
 .oc-call[hidden]{display:none}
+.rv-bonus{margin:10px 0 0;padding:9px 12px;border-radius:12px;border:1px solid var(--cyan);font-size:.85rem;font-weight:600}.rv-bonus[hidden]{display:none}

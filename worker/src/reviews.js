@@ -1,6 +1,7 @@
 // Отзывы клиентов: оставить можно только к выданному заказу (по секрету заказа или из аккаунта), один отзыв на заказ.
 // Публикуются после одобрения в админке (status: pending -> approved | hidden).
 import { notify } from './notify.js';
+import { credit, tellOwner, ensureWallet } from './ledger.js';
 import { MLBB_REGIONS } from './catalog.js';
 
 const clean = (v, n) => String(v == null ? '' : v).replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -74,11 +75,30 @@ export async function adminListReviews(env, status) {
   return { reviews: results.map(({ user_id, ...r }) => ({ ...r, game_title: GAME_TITLE[r.game] || r.game })) };
 }
 
+// Бонус за первый отзыв: зачисляется на баланс сайта при одобрении, один раз на аккаунт (ref уникален), за любую оценку.
+export const REVIEW_BONUS_KGS = 10;
+export async function reviewBonusInfo(env, sub) {
+  await ensureReviewsTable(env); await ensureWallet(env);
+  const used = await env.DB.prepare("SELECT 1 AS x FROM wallet_tx WHERE kind = 'review_bonus' AND ref = ?").bind('rb:g:' + sub).first();
+  const had = await env.DB.prepare('SELECT 1 AS x FROM reviews WHERE user_id = ?').bind(String(sub)).first();
+  return { amount: REVIEW_BONUS_KGS, available: !used && !had };
+}
+
 export async function adminSetReview(env, id, action) {
   const status = { approve: 'approved', hide: 'hidden', pending: 'pending' }[action];
   if (!status) return { error: 'Неизвестное действие' };
   const r = await env.DB.prepare('UPDATE reviews SET status = ? WHERE id = ?').bind(status, String(id).slice(0, 40)).run();
-  return r.meta && r.meta.changes ? { ok: true } : { error: 'Отзыв не найден', status: 404 };
+  if (!(r.meta && r.meta.changes)) return { error: 'Отзыв не найден', status: 404 };
+  if (action === 'approve') {
+    try {
+      const rv = await env.DB.prepare('SELECT user_id, order_id FROM reviews WHERE id = ?').bind(String(id).slice(0, 40)).first();
+      if (rv && rv.user_id) {
+        const owner = 'g:' + rv.user_id, c = await credit(env, owner, REVIEW_BONUS_KGS, 'review_bonus', 'rb:' + owner, 'Бонус за отзыв ' + rv.order_id);
+        if (c.ok && !c.dup) await tellOwner(env, owner, `🎁 Спасибо за отзыв! На баланс сайта зачислено ${REVIEW_BONUS_KGS} сом: можно оплатить ими следующий заказ.`);
+      }
+    } catch (e) { /* отзыв одобрен, бонус не критичен */ }
+  }
+  return { ok: true };
 }
 
 // Есть ли отзыв на заказ (для кнопки «Оставить отзыв»)

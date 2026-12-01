@@ -1052,3 +1052,6 @@ body.v2 #page-topup .page-header{max-width:1100px;margin-left:auto;margin-right:
 
 /* v21: меню: 5 пунктов (Каталог, Аккаунты, Заказы, Поддержка, Отзывы); Главная = логотип */
 .nav-links #nav-home,.nav-links .online-dot,.nav-links .nav-cta{display:none!important}
+
+/* v22: баннер показывает картинку целиком (пропорция файла 960x440), без обрезки сверху и снизу */
+.bn-slide{aspect-ratio:960/440;min-height:196px}

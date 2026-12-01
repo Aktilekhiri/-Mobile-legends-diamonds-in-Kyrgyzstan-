@@ -1327,7 +1327,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=141">
+<link rel="stylesheet" href="theme.css?v=142">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -3447,7 +3447,15 @@ function showPage(name) {
   if (name === 'account') renderAccount();
   if (name === 'accounts' && window.DKAccounts) DKAccounts.load();
   if (window.DKAccounts && name !== 'accounts') DKAccounts.close();
+  // история браузера: «назад» возвращает на прошлый экран сайта, а не на старый адрес
+  try {
+    if (!window._dkPop) {
+      const st = history.state && history.state.p;
+      if (st !== name) { if (['payment', 'order', 'status'].includes(name) || st === undefined) history.replaceState({ p: name }, ''); else history.pushState({ p: name }, ''); }
+    }
+  } catch (e) {}
 }
+window.addEventListener('popstate', e => { const p = e.state && e.state.p; if (!p || !document.getElementById('page-' + p)) return; window._dkPop = true; try { showPage(p); } finally { window._dkPop = false; } });
 
 function toggleMenu() {
   document.getElementById('mobileMenu').classList.toggle('open');
@@ -3923,10 +3931,12 @@ restoreLastId();
 renderGameAbout();
 syncThemePicker(); { const m0 = document.querySelector('meta[name="theme-color"]'); if (m0) m0.setAttribute('content', THEME_COLORS[currentTheme()]); }
 (function(){ try {
+  if (!history.state) history.replaceState({ p: 'home' }, '');
   const g = new URLSearchParams(location.search).get('game');
   if (g && GUIDE_GAMES[g]) { location.replace(GUIDE_GAMES[g][1]); }
   else if (g && CAT_DISABLED.includes(g)) { showNotice('Пока что недоступно. Мы работаем над возвращением, попробуйте позже.'); }
   else if (g && (g === 'mlbb' || gamesData[g])) { changeGame(g); showPage('topup'); restoreLastId(); }
+  if (g) { const q = new URLSearchParams(location.search); q.delete('game'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } // адрес чистим: иначе обновление страницы снова открывает ту же игру
 } catch (e) {} })();
 
 // Закрытие мобильного меню при клике вне

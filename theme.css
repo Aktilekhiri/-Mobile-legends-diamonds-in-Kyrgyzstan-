@@ -1096,3 +1096,13 @@ body.v2 #page-home .bn-slide p{display:block}
 @media (max-width:760px){body.v2 #page-home .bn-slide{aspect-ratio:960/440!important;min-height:196px!important}body.v2 #page-home .bn-slide p{display:none}}
 body.v2 #page-home .bn-dots{position:absolute;left:0;right:0;bottom:8px;margin:0;pointer-events:none}
 body.v2 #page-home .bn-dots *{pointer-events:auto}
+
+/* v25: карточка пакета проще: картинка, количество, цена и стрелка (без чёрной кнопки и строки «= X + Y бонус») */
+body.v2 .pkg-card{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:center;justify-items:start;gap:4px 8px;text-align:left;padding:12px!important}
+body.v2 .pkg-card>*{grid-column:1/-1}
+body.v2 .pkg-card .pkg-diamond{justify-self:center}
+body.v2 .pkg-card .pkg-price{grid-column:1;margin-top:4px}
+body.v2 .pkg-card .pkg-buy{grid-column:2;font-size:0!important;width:34px;height:34px;min-width:0;padding:0!important;border-radius:50%!important;background:var(--accbg,rgba(47,107,255,.12))!important;color:var(--cyan)!important;box-shadow:none!important;border:0!important;display:grid;place-items:center;margin-top:4px}
+body.v2 .pkg-card .pkg-buy::after{content:"→";font-size:1rem;font-weight:800}
+body.v2 .pkg-card.selected .pkg-buy{background:var(--cyan)!important;color:#fff!important}
+body.v2 .pkg-card .pkg-sum{display:none}

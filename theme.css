@@ -1133,3 +1133,9 @@ body.v2 .hm-g:hover,body.v2 .hm-rep-c:hover,body.v2 #games .game-card:hover{tran
 body.v2 #games .game-card{display:flex!important;flex-direction:row!important;align-items:center!important}
 body.v2 #games .game-card h3{flex:1;min-width:0}
 body.v2 #games .game-card h3{padding-right:26px!important;overflow-wrap:anywhere}
+
+/* v28: плашка с кнопкой «← Каталог» без пустой карточки; иконки SVG в цвет темы */
+body.v2 #stepGame{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+.trust-icon,.ficon{color:var(--cyan)}
+body.v2 .trust-icon{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:var(--card-2);font-size:0}
+body.v2 .trust-icon svg,body.v2 .ficon svg{width:24px;height:24px}

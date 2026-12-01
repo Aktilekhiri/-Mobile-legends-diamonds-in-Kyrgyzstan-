@@ -1139,3 +1139,8 @@ body.v2 #stepGame{background:none!important;border:0!important;box-shadow:none!i
 .trust-icon,.ficon{color:var(--cyan)}
 body.v2 .trust-icon{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:var(--card-2);font-size:0}
 body.v2 .trust-icon svg,body.v2 .ficon svg{width:24px;height:24px}
+
+/* v29: чат по заказу, режим ИИ-помощника */
+#ocModal.oc-ai .oc-att{display:none}
+.oc-call{display:block;width:100%;margin:10px 0 0;padding:11px;border:1px solid var(--border);border-radius:14px;background:var(--card-2,transparent);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+.oc-call[hidden]{display:none}

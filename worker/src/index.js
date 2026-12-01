@@ -270,7 +270,7 @@ export default {
       if (path === '/api/chat' && m === 'POST') {
         const b = await req.json().catch(() => ({}));
         const ip = req.headers.get('CF-Connecting-IP') || '';
-        const r = await aiChat(env, { history: b.messages, ip, userId: await userFromRequest(req, env), channel: 'web', sid: String(b.sid || '').slice(0, 40), qa: true });
+        const r = await aiChat(env, { history: b.messages, ip, userId: await userFromRequest(req, env), channel: 'web', sid: String(b.sid || '').slice(0, 40), qa: true, orderId: String(b.order || '').slice(0, 20) });
         return r.error ? err(req, r.error, r.status || 400) : json(req, r);
       }
       if (path === '/api/gopay/status' && m === 'GET') return json(req, { enabled: gopayPublic(env), ready: gopayReady(env) }, 200, { 'Cache-Control': 'public, max-age=60' });

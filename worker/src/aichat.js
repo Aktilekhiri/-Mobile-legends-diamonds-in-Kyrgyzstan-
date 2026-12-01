@@ -8,6 +8,7 @@ import { createOrder } from './orders.js';
 import { startFinikOrder, finikReady } from './finik.js';
 import { startGopayOrder, gopayPublic } from './gopay.js';
 import { notify } from './notify.js';
+import { clientSend } from './msgs.js';
 
 // ручной перевод отключён (оплата только через Finik); реквизиты ИП появятся здесь, если понадобятся
 export const PAY_NUM = '', PAY_NAME = '';
@@ -108,6 +109,10 @@ async function runTool(env, name, a, ctx) {
       return { order: id, item: o.pkg_label, price_kgs: o.price_kgs, status: L[o.status] || o.status, minutes_since_update: Math.round((Date.now() - Number(o.updated_at || 0)) / 60000) };
     }
     if (name === 'handoff') {
+      if (ctx.order && ctx.userId) { // чат по заказу: вопрос попадает в переписку этого заказа и тебе в Telegram
+        const r = await clientSend(env, ctx.userId, ctx.order.id, '🤖 Помощник передал вопрос: ' + String(a.summary || '').slice(0, 300) + (ctx.lastUser ? '\nКлиент: ' + ctx.lastUser.slice(0, 200) : ''));
+        if (r && r.ok) { ctx.actions.push({ type: 'handoff' }); return { ok: true, note: 'Передано владельцу, он ответит в этом же чате' }; }
+      }
       await notify(env, `🙋 Чат (${ctx.channel}${ctx.tgUser ? ', ' + ctx.tgUser : ''}): ${String(a.summary || '').slice(0, 400)}${a.contact ? '\nКонтакт: ' + String(a.contact).slice(0, 80) : ''}${ctx.lastUser ? '\nПоследнее сообщение клиента: ' + ctx.lastUser.slice(0, 300) : ''}`);
       return { ok: true, note: 'Передано владельцу' };
     }
@@ -148,7 +153,7 @@ async function limits(env, ip) {
 }
 
 // history: [{role:'user'|'assistant', content:'текст'}], последнее сообщение — от клиента
-export async function aiChat(env, { history, ip, userId = null, channel = 'web', sid = '', tgChat = 0, tgUser = '', qa = false }) {
+export async function aiChat(env, { history, ip, userId = null, channel = 'web', sid = '', tgChat = 0, tgUser = '', qa = false, orderId = '' }) {
   if (!aiReady(env)) return { error: 'Чат пока не включён. Напишите в WhatsApp ' + WA, status: 503 };
   const msgs = (Array.isArray(history) ? history : []).slice(-16)
     .map(m => ({ role: m && m.role === 'assistant' ? 'assistant' : 'user', content: String((m && m.content) || '').slice(0, 1200) }))
@@ -157,8 +162,12 @@ export async function aiChat(env, { history, ip, userId = null, channel = 'web',
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return { error: 'Пустое сообщение' };
   const lim = await limits(env, ip || 'anon'); if (lim) return { reply: lim, actions: [] };
   const ctx = { sawSummary: msgs.some(m => m.role === 'assistant' && /сом/i.test(m.content)), ip, userId, channel, sid, tgChat, tgUser, created: 0, actions: [], lastUser: msgs[msgs.length - 1].content };
-  const sys = qa ? qaPrompt() : systemPrompt(env, channel);
+  let sys = qa ? qaPrompt() : systemPrompt(env, channel);
   ctx.qa = qa;
+  if (orderId && userId) {
+    const o = await env.DB.prepare('SELECT id, pkg_label, price_kgs FROM orders WHERE id = ? AND user_id = ?').bind(String(orderId).slice(0, 20), String(userId)).first();
+    if (o) { ctx.order = o; sys += `\n\nКлиент пишет из чата по своему заказу ${o.id} (${o.pkg_label}, ${o.price_kgs} сом). Статус бери через get_order_status с этим кодом. ID игрока и коды активации не называй. Возврат, спор, жалоба или ты не уверен: вызови handoff и скажи, что владелец ответит в этом же чате.`; }
+  }
   if (useWorkers(env)) return aiWorkers(env, sys, msgs, ctx);
   let convo = msgs;
   for (let round = 0; round < 6; round++) {

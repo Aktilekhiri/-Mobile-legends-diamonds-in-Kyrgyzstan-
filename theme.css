@@ -1087,3 +1087,12 @@ body.v2 #page-home .bn-slide p{display:none}
 body.v2 #page-home .hero h1 em{margin-right:.28em}
 .hm-g img{height:auto!important}
 @media (max-width:760px){.hm-trust span{font-size:.78rem;padding:5px 10px}}
+
+/* v24: баннер того же формата и высоты, что «Последние заказы» */
+body.v2 #page-home .bn{margin:0!important;display:flex;flex-direction:column;align-self:stretch}
+body.v2 #page-home .bn-track{flex:1;border-radius:var(--radius-lg);box-shadow:0 14px 40px rgba(0,0,0,.28)}
+body.v2 #page-home .bn-slide{height:auto!important;min-height:260px!important;border-radius:var(--radius-lg)!important}
+body.v2 #page-home .bn-slide p{display:block}
+@media (max-width:760px){body.v2 #page-home .bn-slide{aspect-ratio:960/440!important;min-height:196px!important}body.v2 #page-home .bn-slide p{display:none}}
+body.v2 #page-home .bn-dots{position:absolute;left:0;right:0;bottom:8px;margin:0;pointer-events:none}
+body.v2 #page-home .bn-dots *{pointer-events:auto}

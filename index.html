@@ -1327,7 +1327,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=133">
+<link rel="stylesheet" href="theme.css?v=134">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -1452,6 +1452,7 @@
     </div>
   <div class="hm">
     <div class="hm-trust"><span>Без пароля, только ID</span><span>Оплата по QR</span><span>Выдача за 1–5 минут</span></div>
+    <div class="hm-rep" id="hmRep" hidden><div class="hm-rep-t">Повторить заказ</div><div class="hm-rep-l" id="hmRepList"></div></div>
     <label class="hm-search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="homeSearch" placeholder="Найти игру или сервис" autocomplete="off" aria-label="Поиск игры" onkeydown="if(event.key==='Enter')homeSearchGo()"></label>
     <div class="hm-games"><a class="hm-g" data-g="mlbb" href="/mobile-legends-almazy/"><img src="/img/home/mlbb.webp" alt="Mobile Legends" width="400" height="222" loading="lazy" decoding="async"><b>Mobile Legends</b><span class="hm-p" data-minp="mlbb"></span></a><a class="hm-g" data-g="freefire" href="/free-fire-almazy/"><img src="/img/home/ff.webp" alt="Free Fire" width="400" height="222" loading="lazy" decoding="async"><b>Free Fire</b><span class="hm-p" data-minp="freefire"></span></a><a class="hm-g" data-g="pubg" href="/pubg-mobile-uc/"><img src="/img/home/pubg.webp" alt="PUBG Mobile" width="400" height="222" loading="lazy" decoding="async"><b>PUBG Mobile</b><span class="hm-p" data-minp="pubg"></span></a><a class="hm-g" data-g="genshin" href="/genshin-impact-kristally/"><img src="/img/home/genshin.webp" alt="Genshin Impact" width="400" height="222" loading="lazy" decoding="async"><b>Genshin Impact</b><span class="hm-p" data-minp="genshin"></span></a></div>
     <div class="hm-chips"><a data-g="hok" href="/honor-of-kings-tokeny/">Honor of Kings</a><a data-g="wuwa" href="/wuthering-waves-lunite/">Wuthering Waves</a><a data-g="hsr" href="/honkai-star-rail-oneiric-shard/">Honkai: Star Rail</a><a data-g="zzz" href="/zenless-zone-zero-monochrome/">Zenless Zone Zero</a><a data-g="tgstars" href="/telegram-stars-kyrgyzstan/">Telegram Stars</a><a class="hm-all" href="#" onclick="showPage('catalog');return false">Все игры →</a></div>
@@ -3821,6 +3822,7 @@ async function renderOrders() {
     if (r.status === 401) { try { localStorage.removeItem('dk_user'); } catch (e) {} updateUserUI(); renderOrders(); return; }
     if (!r.ok) throw new Error('fail');
     const orders = (await r.json()).orders || [];
+    _repOrders = orders;
     if (!orders.length) { container.innerHTML = ''; noMsg.style.display = 'block'; return; }
     container.innerHTML = orders.map(o => {
       let st = ORDER_STATUS[o.status] || [o.status, 'wait'];
@@ -3834,6 +3836,7 @@ async function renderOrders() {
         ${o.delivery && o.status === 'delivered' ? `<div class="suc-delivery" id="dl-${esc(o.id)}"></div>` : ''}
         ${o.pay_url ? `<div class="hist-pay"><a class="btn-primary" href="${esc(o.pay_url)}" rel="noopener">💳 Оплатить ${esc(o.price_kgs)} сом</a><span class="hist-pay-t">Осталось ~${mins} мин</span></div>` : ''}
         ${o.status === 'delivered' && !o.reviewed ? `<div class="rv-slot" id="rv-${esc(o.id)}"><button type="button" class="link-btn" onclick="reviewWidget(document.getElementById('rv-${esc(o.id)}'),'${esc(o.id)}','')">⭐ Оставить отзыв</button></div>` : ''}
+        ${o.status === 'delivered' ? `<button type="button" class="link-btn" onclick="repeatOrder('${esc(o.id)}')">↻ Повторить заказ</button>` : ''}
         <div class="hist-bot"><span class="hist-st ${st[1]}">${esc(st[0])}</span><span>${esc(when)} · ${esc(o.method)} · №${esc(o.id)}</span></div><button type="button" class="oc-open" onclick="openOrderChat('${esc(o.id)}','${esc(o.pkg_label)}')">💬 Написать по заказу</button></div>`;
     }).join('');
     orders.forEach(o => { if (o.delivery && o.status === 'delivered') { const el = document.getElementById('dl-' + o.id); if (el) renderDelivery(el, o.region, o.delivery); } });
@@ -4269,6 +4272,46 @@ updNightNote(); setInterval(updNightNote, 60000);
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[data-g]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;var g=a.dataset.g;try{if(typeof CAT_DISABLED!=='undefined'&&CAT_DISABLED.includes(g))return;e.preventDefault();if(typeof GUIDE_GAMES!=='undefined'&&GUIDE_GAMES[g]){location.href=GUIDE_GAMES[g][1];return}openGame(g)}catch(x){location.href=a.href}});
 function homeSearchGo(){var v=(document.getElementById('homeSearch').value||'').trim();showPage('catalog');var c=document.getElementById('catSearch');if(c){c.value=v;renderCatalog();}}
 document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('[data-minp]').forEach(function(e){var p=catMinPrice(e.dataset.minp);if(p)e.textContent='от '+p+' сом'})});
+
+// ---------- Повторить заказ (для вошедших): берём прошлые выдачи из аккаунта, поэтому работает на любом устройстве ----------
+let _repOrders = [];
+function repGame(o) { return gamesData[o.region] ? o.region : 'mlbb'; }
+function repOpen(o) {
+  try {
+    const g = repGame(o);
+    changeGame(g);
+    if (g === 'mlbb') { const rs = document.getElementById('regionSelect'); if (rs && o.region && [...rs.options].some(x => x.value === o.region)) { rs.value = o.region; changeRegion(); } }
+    showPage('topup');
+    const p = packages.find(x => !x.out && (gamesData[o.region] ? x.key === o.pkg : (x.type === 'pass' ? x.name === o.pkg : (x.diam + '+' + (x.bonus || 0)) === o.pkg)));
+    const pid = document.getElementById('playerId'); if (pid && o.player_id && o.player_id !== '-') pid.value = o.player_id;
+    const sv = o.server_id && o.server_id !== '-' ? o.server_id : '';
+    const gd = gamesData[g];
+    if (gd && gd.servers) { const ss = document.getElementById('serverSelect'); if (ss && sv) ss.value = sv; } else { const si = document.getElementById('serverId'); if (si && sv) si.value = sv; }
+    if (p) selectPackage(p.id); else showNotice('Этого пакета сейчас нет в продаже. Выберите другой, ID уже подставлен.');
+    updateBuyBtn();
+  } catch (e) { showPage('topup'); }
+}
+function repeatOrder(id) { const o = _repOrders.find(x => String(x.id) === String(id)); if (o) repOpen(o); }
+async function loadRepeat() {
+  const box = document.getElementById('hmRep'), list = document.getElementById('hmRepList');
+  if (!box || !window.DK_API || !getCurrentUser()) return;
+  try {
+    const r = await fetch(API_BASE() + '/api/my/orders', { headers: authHeaders() });
+    if (!r.ok) return;
+    _repOrders = (await r.json()).orders || [];
+    const seen = new Set(), pick = [];
+    for (const o of _repOrders) {
+      if (o.status !== 'delivered' || !o.pkg) continue;
+      const k = [o.region, o.pkg, o.player_id, o.server_id].join('|');
+      if (seen.has(k)) continue; seen.add(k); pick.push(o); if (pick.length >= 3) break;
+    }
+    if (!pick.length) return;
+    const mask = v => { v = String(v || ''); return v.length > 4 ? v.slice(0, 3) + '•••' + v.slice(-2) : v; };
+    list.innerHTML = pick.map(o => `<button type="button" class="hm-rep-c" onclick="repeatOrder('${esc(o.id)}')"><img src="/img/games/${repGame(o)}.webp" width="40" height="40" alt="" loading="lazy" decoding="async"><span><b>${esc(o.pkg_label)}</b><small>${esc((gamesData[repGame(o)] || {}).name || 'Mobile Legends')}${o.player_id && o.player_id !== '-' ? ' · ID ' + esc(mask(o.player_id)) : ''}</small></span><i aria-hidden="true">↻</i></button>`).join('');
+    box.hidden = false;
+  } catch (e) { /* без блока */ }
+}
+document.addEventListener('DOMContentLoaded', loadRepeat);
 </script>
 </body>
 </html>

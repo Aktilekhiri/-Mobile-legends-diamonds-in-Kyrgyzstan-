@@ -1106,3 +1106,14 @@ body.v2 .pkg-card .pkg-buy{grid-column:2;font-size:0!important;width:34px;height
 body.v2 .pkg-card .pkg-buy::after{content:"→";font-size:1rem;font-weight:800}
 body.v2 .pkg-card.selected .pkg-buy{background:var(--cyan)!important;color:#fff!important}
 body.v2 .pkg-card .pkg-sum{display:none}
+
+/* v26: «Повторить заказ» на главной */
+.hm-rep[hidden]{display:none}
+.hm-rep-t{font-size:.8rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.hm-rep-l{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.hm-rep-c{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:10px 14px;border:1px solid var(--cyan);background:var(--surface);color:var(--text);border-radius:16px;cursor:pointer;font:inherit}
+.hm-rep-c img{border-radius:10px;flex:none}
+.hm-rep-c span{flex:1;min-width:0}
+.hm-rep-c b{display:block;font-size:.98rem}
+.hm-rep-c small{display:block;color:var(--muted);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-rep-c i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--cyan);color:#fff;font-weight:800}

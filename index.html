@@ -1327,7 +1327,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=139">
+<link rel="stylesheet" href="theme.css?v=140">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -2021,7 +2021,7 @@ function buildPackages(regionKey) {
   if (gd) {
     const items = gd.packs.filter(p => !isOffPack(regionKey, p)).map((p, i) => p.name
       ? { type:'pass', name:p.name, price:p.price, key:p.k, region:regionKey, id:regionKey + '-' + i, totalDiamonds:0 }
-      : { type:'diamond', diam:p.amt, bonus:p.bonus || 0, price:p.price, key:p.k, unit:gd.unit, region:regionKey, id:regionKey + '-' + i, totalDiamonds:p.amt + (p.bonus || 0) });
+      : { type:'diamond', diam:p.amt, bonus:p.bonus || 0, price:p.price, key:p.k, unit:gd.unit, region:regionKey, id:regionKey + '-' + i, totalDiamonds:p.amt + (p.bonus || 0), popular:regionKey === 'roblox' && p.k === '1000_robux' });
     return [...items.filter(p => p.type !== 'pass'), ...items.filter(p => p.type === 'pass')];
   }
   const list = packagesData[regionKey].map((p, i) => {
@@ -2197,9 +2197,9 @@ function renderRobloxHero(on) {
   if (!ph.dataset.orig) ph.dataset.orig = ph.innerHTML;
   if (!on) { if (ph.classList.contains('rb-hero')) { ph.classList.remove('rb-hero'); ph.removeAttribute('style'); ph.style.cssText = 'padding:34px 5% 26px; border-bottom:1px solid var(--border);'; ph.innerHTML = ph.dataset.orig; } return; }
   ph.classList.add('rb-hero'); ph.removeAttribute('style');
-  ph.innerHTML = '<div class="rb-top"><img class="rb-ic" src="/img/games/roblox.webp?v=2" alt="Roblox Gift Card" width="64" height="64"><div><h1 id="topupTitle">Коды на Robux<br>Roblox Gift Card</h1><p class="rb-sub">в Кыргызстане — цены в сомах</p></div></div>'
+  ph.innerHTML = '<div class="rb-top"><img class="rb-ic" src="/img/games/roblox.webp?v=2" alt="Roblox Gift Card" width="64" height="64"><div><h1 id="topupTitle">Коды на Robux<br>Roblox Gift Card</h1><p class="rb-sub">Это код для активации, не пополнение по нику</p></div></div>'
     + '<div class="rb-chips"><span>⚡ обычно 1–5 минут</span><span>🛡 код сразу на странице заказа</span><span>QR любого банка</span></div>'
-    + '<div class="rb-info"><p><b>🔑</b><span>Код появится на странице заказа сразу после оплаты</span></p><p><b>⚡</b><span>Активация: <a href="https://roblox.com/redeem" target="_blank" rel="noopener">roblox.com/redeem</a> — войдите в аккаунт и введите код</span></p><p><b>🛡</b><span>Возврат и обмен после покупки невозможны</span></p></div>';
+    + '<div class="rb-info"><p><b>🔑</b><span>Оплатите по QR: код сразу появится на странице заказа, ник не нужен</span></p><p><b>⚡</b><span>Активация: <a href="https://roblox.com/redeem" target="_blank" rel="noopener">roblox.com/redeem</a> — войдите в свой аккаунт и введите код</span></p><p><b>🛡</b><span>Выданный код вернуть нельзя, поэтому проверьте номинал перед оплатой</span></p></div>';
 }
 function changeGame(g) {
   const sel = document.getElementById('gameSelect');

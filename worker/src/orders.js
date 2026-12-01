@@ -145,6 +145,17 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
     const r = await env.DB.prepare('SELECT COUNT(*) AS c FROM orders WHERE ip = ? AND created_at > ?').bind(ip, Date.now() - 3600000).first();
     if (r && r.c >= 8) return { error: 'Слишком много заказов, попробуйте позже', status: 429 };
   }
+  // защита от дублей: повторное «Оплатить» с тем же аккаунтом, пакетом и суммой за 30 минут возвращает прежний неоплаченный заказ
+  if (!opts.promo && clean(b.method, 30) !== 'Баланс') {
+    try {
+      const method = clean(b.method, 30);
+      const who = userId ? ['user_id = ?', String(userId)] : ip ? ['ip = ?', ip] : null;
+      const dup = who && await env.DB.prepare(
+        `SELECT id, secret, status FROM orders WHERE status IN ('new','manual') AND region = ? AND player_id = ? AND server_id = ? AND pkg = ? AND price_kgs = ? AND method = ? AND created_at > ? AND ${who[0]} ORDER BY created_at DESC LIMIT 1`
+      ).bind(region, player, server, pkg, price, method, Date.now() - 1800000, who[1]).first();
+      if (dup && dup.secret) return { id: dup.id, status: dup.status, secret: dup.secret };
+    } catch (e) { /* без проверки создаём как обычно */ }
+  }
   const cat = catEntry(region, pkg);
   const now = Date.now();
   let id = '';

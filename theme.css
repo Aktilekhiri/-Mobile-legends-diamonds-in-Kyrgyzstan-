@@ -1049,3 +1049,6 @@ body.v2 #stepGame #regionRow label{margin:0}
 body.v2 #stepGame #regionSelect{width:auto;min-width:180px;margin:0}
 @media (max-width:600px){body.v2 #stepGame #regionRow{margin-left:0;width:100%}body.v2 #stepGame #regionSelect{flex:1}}
 body.v2 #page-topup .page-header{max-width:1100px;margin-left:auto;margin-right:auto;padding-left:max(16px,4%)!important;padding-right:max(16px,4%)!important}
+
+/* v21: меню: 5 пунктов (Каталог, Аккаунты, Заказы, Поддержка, Отзывы); Главная = логотип */
+.nav-links #nav-home,.nav-links .online-dot,.nav-links .nav-cta{display:none!important}

@@ -285,7 +285,15 @@ export default {
         return new Response(r.body, { status: r.status });
       }
       // промокод розыгрыша: бесплатный Weekly Diamond Pass (одноразовые коды, срок в таблице promo_codes)
-      if (path === '/api/check-id' && m === 'POST') { const b = await req.json().catch(() => ({})); return json(req, await checkPlayer(env, req.headers.get('CF-Connecting-IP') || 'anon', b)); }
+      if (path === '/api/check-id' && m === 'POST') {
+        const b = await req.json().catch(() => ({})), r = await checkPlayer(env, req.headers.get('CF-Connecting-IP') || 'anon', b);
+        try { // диагностика отмен: что отвечает проверка ID по играм (сам ID не хранится, только длина)
+          await env.DB.prepare('CREATE TABLE IF NOT EXISTS check_id_log (ts INTEGER NOT NULL, game TEXT NOT NULL, outcome TEXT NOT NULL, idlen INTEGER NOT NULL)').run();
+          await env.DB.prepare('INSERT INTO check_id_log (ts, game, outcome, idlen) VALUES (?,?,?,?)').bind(Date.now(), String(b.game || '').slice(0, 20), r && r.nick ? 'found' : (r && r.notfound ? 'notfound' : 'unknown'), String(b.playerId || '').replace(/\D/g, '').length).run();
+          if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM check_id_log WHERE ts < ?').bind(Date.now() - 30 * 86400000).run();
+        } catch (e) { /* лог не критичен */ }
+        return json(req, r);
+      }
       if (path === '/api/promo/redeem' && m === 'POST') {
         const b = await req.json().catch(() => ({}));
         const r = await redeemPromo(env, req.headers.get('CF-Connecting-IP') || 'anon', b, await userFromRequest(req, env));

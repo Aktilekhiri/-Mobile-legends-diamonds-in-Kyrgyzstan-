@@ -1117,3 +1117,19 @@ body.v2 .pkg-card .pkg-sum{display:none}
 .hm-rep-c b{display:block;font-size:.98rem}
 .hm-rep-c small{display:block;color:var(--muted);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hm-rep-c i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--cyan);color:#fff;font-weight:800}
+
+/* v27: без неоновой пыли; компактный список всех игр; лёгкая анимация карточек */
+#dust{display:none!important}
+body.v2 #games .games-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))!important;gap:10px!important}
+body.v2 #games .game-card{padding:10px 12px!important;min-height:0!important;gap:10px!important}
+body.v2 #games .game-card p{display:none!important}
+body.v2 #games .game-card h3{font-size:.95rem!important;margin:0!important}
+body.v2 #games .gc-i img{width:40px!important;height:40px!important}
+body.v2 .hm-g,body.v2 .hm-rep-c,body.v2 #games .game-card,body.v2 .hm-chips a{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+@media (hover:hover){
+body.v2 .hm-g:hover,body.v2 .hm-rep-c:hover,body.v2 #games .game-card:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(37,99,235,.16)}
+}
+@media (prefers-reduced-motion:reduce){body.v2 .hm-g,body.v2 .hm-rep-c,body.v2 #games .game-card{transition:none}body.v2 .hm-g:hover,body.v2 .hm-rep-c:hover,body.v2 #games .game-card:hover{transform:none}}
+body.v2 #games .game-card{display:flex!important;flex-direction:row!important;align-items:center!important}
+body.v2 #games .game-card h3{flex:1;min-width:0}
+body.v2 #games .game-card h3{padding-right:26px!important;overflow-wrap:anywhere}

@@ -1327,7 +1327,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=142">
+<link rel="stylesheet" href="theme.css?v=143">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -1557,7 +1557,8 @@
         <button type="button" class="ac-btn" onclick="acToggle('walHist')">⇄ История операций</button>
       </div>
       <div class="ac-form" id="acTopForm" hidden>
-        <div class="wal-row"><input type="number" id="walAmt" class="input-field" inputmode="numeric" min="5" max="20000" placeholder="Сумма, сом" aria-label="Сумма пополнения"><button type="button" class="btn-primary" id="walTop" onclick="walletTopup()">Оплатить</button></div>
+        <div class="wal-row"><input type="number" id="walAmt" class="input-field" inputmode="numeric" min="5" max="20000" placeholder="Сумма, сом" aria-label="Сумма пополнения" oninput="walBonusHint()"><button type="button" class="btn-primary" id="walTop" onclick="walletTopup()">Оплатить</button></div>
+        <div class="wal-bonus" id="walBonus" hidden></div>
         <div class="wal-note">Пополнение баланса не возвращается, им можно оплатить любой заказ. Исключения: двойная оплата, ошибка в сумме или технический сбой — <a href="/refund/">подробнее</a>.</div>
       </div>
       <div class="wal-msg" id="walMsg" role="status"></div>
@@ -1667,6 +1668,7 @@
         </div>
         <div class="field-hint" style="margin-top:6px">От 50 до 10 000 звёзд, любое число. Или выберите готовый пакет ниже.</div>
       </div>
+      <div class="sale-note" id="saleNote" hidden></div>
       <div class="packages-grid" id="packagesGrid"></div>
       <div class="method-note" id="pkgAsk" hidden style="margin-top:12px;text-align:center"></div>
     </div>
@@ -2016,7 +2018,20 @@ const OFF_PKGS = [];
 let OFF_DYN = new Set();
 function packKey(p) { return p.key || p.k || (p.type === 'pass' ? p.name : p.diam + '+' + (p.bonus || 0)); }
 function isOffPack(regionKey, p) { const k = regionKey + ':' + packKey(p); return OFF_PKGS.includes(k) || OFF_DYN.has(k); }
-function buildPackages(regionKey) {
+// Скидка выходного дня (суббота и воскресенье по времени Бишкека, UTC+6) на ходовые пакеты
+const SALE = { pct: 5, rules: {
+  global: p => p.name === 'Weekly Diamond Pass' || (p.type === 'diamond' && ((p.diam === 234 && p.bonus === 23) || (p.diam === 500 && p.bonus === 500))),
+  freefire: p => ['110_diamonds', '341_diamonds', '572_diamonds'].includes(p.key),
+  pubg: p => ['60_uc', '325_uc'].includes(p.key)
+} };
+function isWeekendSale() { const d = new Date(Date.now() + 6 * 3600 * 1000).getUTCDay(); return d === 0 || d === 6; }
+function applySale(list, regionKey) {
+  const rule = SALE.rules[regionKey];
+  if (!rule || !isWeekendSale()) return list;
+  return list.map(p => rule(p) && !p.out ? { ...p, oldPrice: p.price, price: Math.round(p.price * (100 - SALE.pct) / 100), sale: SALE.pct } : p);
+}
+function buildPackages(regionKey) { return applySale(buildPackages0(regionKey), regionKey); }
+function buildPackages0(regionKey) {
   const gd = gamesData[regionKey];
   if (gd) {
     const items = gd.packs.filter(p => !isOffPack(regionKey, p)).map((p, i) => p.name
@@ -2459,6 +2474,8 @@ function openLvVideo() {
 function closeLvVideo() { const m = document.getElementById('lvVidModal'); if (!m) return; const v = m.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } m.classList.remove('open'); m.innerHTML = ''; document.body.style.overflow = ''; }
 function renderPackages() {
   renderGamePromo();
+  { const e = document.getElementById('saleNote'), rk = packages[0] && packages[0].region;
+    if (e) { const has = rk && SALE.rules[rk]; e.hidden = !has; e.textContent = has ? (isWeekendSale() ? `🔥 Скидка выходного дня −${SALE.pct}% на ходовые пакеты (суббота и воскресенье)` : `🔥 В субботу и воскресенье −${SALE.pct}% на ходовые пакеты`) : ''; } }
   { const sc = document.getElementById('starsCustom'); if (sc) sc.hidden = currentGame !== 'tgstars'; }
   const ask = document.getElementById('pkgAsk');   // подсказка: нужного пакета нет в списке
   if (ask) { if (currentGame === 'mlbb') { ask.innerHTML = '💬 Не нашли подходящее количество алмазов или цену? Напишите нам в <a href="https://wa.me/996555920204" target="_blank" rel="noopener">WhatsApp</a> или в <a href="https://t.me/DiamondKgSupport" target="_blank" rel="noopener">Telegram</a>: всё учтём и подберём нужный вариант.'; ask.hidden = false; } else { ask.hidden = true; ask.innerHTML = ''; } }
@@ -2483,7 +2500,8 @@ function renderPackages() {
       ${p.type === 'pass'
         ? `<div class="pkg-amount" style="font-size:0.92rem; line-height:1.25">${p.name}</div>`
         : `<div class="pkg-amount"><span>${p.totalDiamonds}</span></div>${p.unit ? `<div class="pkg-bonus" style="color:var(--muted)">${p.unit}</div>` : ''}`}
-      <div class="pkg-price"><strong>${p.price.toLocaleString()} Сом</strong></div>
+      <div class="pkg-price">${p.sale ? `<s class="pkg-old">${p.oldPrice.toLocaleString()}</s> ` : ''}<strong>${p.price.toLocaleString()} Сом</strong></div>
+      ${p.sale ? `<div class="pkg-sale">🔥 −${p.sale}% выходные</div>` : ''}
       ${p.out ? `<div class="pkg-out">Нет в наличии</div>` : `<span class="pkg-buy">Купить →</span>`}
       ${p.type === 'diamond' && p.bonus ? `<div class="pkg-bonus pkg-sum">= ${p.diam} + ${p.bonus} бонус</div>` : ''}
       ${p.discount ? `<div class="pkg-bonus" style="color:var(--gold)">-${p.discount}%</div>` : ''}
@@ -3233,9 +3251,19 @@ async function loadWallet() {
   try { const r = await fetch(API_BASE() + '/api/wallet', { headers: authHeaders() }); if (!r.ok) return null; walletState = await r.json(); } catch (e) { return null; }
   renderWallet(); updateWalletPay(); try { updatePmRow(); } catch (e) {} return walletState;
 }
-const WAL_KIND = { refund: 'Возврат за заказ', topup: 'Пополнение', spend: 'Оплата заказа', withdraw: 'Вывод', admin: 'Корректировка', 'link-in': 'Перенос из Telegram', 'link-out': 'Перенос' };
+const WAL_KIND = { topup_bonus: 'Бонус за пополнение', refund: 'Возврат за заказ', topup: 'Пополнение', spend: 'Оплата заказа', withdraw: 'Вывод', admin: 'Корректировка', 'link-in': 'Перенос из Telegram', 'link-out': 'Перенос' };
+// бонус за пополнение: условия приходят с сервера (/api/wallet → bonus: [[сумма, %], …])
+function walBonusHint() {
+  const e = document.getElementById('walBonus'), w = walletState; if (!e || !w || !(w.bonus || []).length) return;
+  const amt = Math.floor(Number(document.getElementById('walAmt').value) || 0);
+  const t = w.bonus.slice().reverse().find(x => amt >= x[0]);
+  const rules = w.bonus.map(x => `от ${x[0]} с → +${x[1]}%`).join(' · ');
+  e.innerHTML = t ? `🎁 Бонус <b>+${Math.floor(amt * t[1] / 100)} сом</b> (${t[1]}%) зачислим на баланс сразу` : `🎁 Бонус за пополнение: ${rules}`;
+  e.hidden = false;
+}
 function renderWallet() {
   const w = walletState; if (!w) return;
+  walBonusHint();
   const set = (id, f) => { const e = document.getElementById(id); if (e) f(e); };
   set('walBal', e => e.textContent = Number(w.balance).toLocaleString('ru-RU') + ' сом');
   set('navBalV', e => e.textContent = Number(w.balance).toLocaleString('ru-RU'));

@@ -10,6 +10,9 @@ import { makeSession, ensureUsersTable } from './auth.js';
 const SITE = 'https://diamond.kg/';
 const BOT = 'diamond_kg_bot';
 export const TOPUP_MIN = 5, TOPUP_MAX = 20000;
+// бонус за пополнение: от суммы → процент (начисляется на баланс отдельной записью, в налог ИП не входит)
+export const TOPUP_BONUS = [[2000, 7], [1000, 5], [500, 3]];
+export const topupBonus = amount => { const t = TOPUP_BONUS.find(x => amount >= x[0]); return t ? Math.floor(amount * t[1] / 100) : 0; };
 const rnd = (n, abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789') => { const b = new Uint8Array(n); crypto.getRandomValues(b); return [...b].map(x => abc[x % abc.length]).join(''); };
 
 // Данные для кабинета на сайте
@@ -17,7 +20,7 @@ export async function walletInfo(env, sub) {
   const owner = 'g:' + sub;
   await ensureWallet(env);
   const l = await env.DB.prepare('SELECT 1 AS x FROM tg_links WHERE user_id = ? LIMIT 1').bind(sub).first();
-  return { balance: await balanceOf(env, owner), history: await history(env, owner, 15), tg_linked: !!l, min: TOPUP_MIN, max: TOPUP_MAX, finik: finikReady(env) };
+  return { balance: await balanceOf(env, owner), history: await history(env, owner, 15), tg_linked: !!l, min: TOPUP_MIN, max: TOPUP_MAX, finik: finikReady(env), bonus: TOPUP_BONUS.slice().reverse() };
 }
 
 // ---------- пополнение через Finik ----------
@@ -45,7 +48,10 @@ export async function handleTopupPayment(env, paymentId, paid, txId) {
   if (r.ok && !r.dup) {
     await env.DB.prepare("UPDATE wallet_topups SET status = 'paid' WHERE id = ?").bind(t.id).run();
     await notify(env, `💰 Пополнение баланса +${t.amount} сом (${await ownerLabel(env, t.owner)}). Баланс клиента: ${r.balance} сом.`);
-    await tellOwner(env, t.owner, `💰 <b>Баланс пополнен на ${t.amount} сом</b>\nСейчас на балансе ${r.balance} сом.`);
+    const bonus = topupBonus(t.amount);
+    const rb = bonus > 0 ? await credit(env, t.owner, bonus, 'topup_bonus', t.id, `Бонус за пополнение ${t.amount} сом`) : null;
+    const bal = rb && rb.ok ? rb.balance : r.balance;
+    await tellOwner(env, t.owner, `💰 <b>Баланс пополнен на ${t.amount} сом</b>${rb && rb.ok && !rb.dup ? `\n🎁 Бонус за пополнение: +${bonus} сом` : ''}\nСейчас на балансе ${bal} сом.`);
   }
   return true;
 }

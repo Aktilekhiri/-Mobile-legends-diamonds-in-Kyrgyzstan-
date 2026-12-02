@@ -286,7 +286,16 @@ export default {
       }
       // промокод розыгрыша: бесплатный Weekly Diamond Pass (одноразовые коды, срок в таблице promo_codes)
       if (path === '/api/check-id' && m === 'POST') {
-        const b = await req.json().catch(() => ({})), r = await checkPlayer(env, req.headers.get('CF-Connecting-IP') || 'anon', b);
+        const b = await req.json().catch(() => ({}));
+        // лимит в D1 (общий для всех инстансов): не более 40 проверок ID с IP за 10 минут, счётчик в promo_tries
+        let cidBlock = false;
+        try {
+          const cwho = 'cid:' + (req.headers.get('CF-Connecting-IP') || 'x').slice(0, 45), cnow = Date.now();
+          const ct = await env.DB.prepare('SELECT COUNT(*) AS c FROM promo_tries WHERE who = ? AND at > ?').bind(cwho, cnow - 600000).first();
+          if (ct && ct.c >= 40) cidBlock = true; else await env.DB.prepare('INSERT INTO promo_tries (who, at) VALUES (?, ?)').bind(cwho, cnow).run();
+          if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM promo_tries WHERE at < ?').bind(cnow - 86400000).run();
+        } catch (e) { /* без таблицы не блокируем */ }
+        const r = cidBlock ? { nick: null } : await checkPlayer(env, req.headers.get('CF-Connecting-IP') || 'anon', b);
         try { // диагностика отмен: что отвечает проверка ID по играм (сам ID не хранится, только длина)
           await env.DB.prepare('CREATE TABLE IF NOT EXISTS check_id_log (ts INTEGER NOT NULL, game TEXT NOT NULL, outcome TEXT NOT NULL, idlen INTEGER NOT NULL)').run();
           await env.DB.prepare('INSERT INTO check_id_log (ts, game, outcome, idlen) VALUES (?,?,?,?)').bind(Date.now(), String(b.game || '').slice(0, 20), r && r.nick ? 'found' : (r && r.notfound ? 'notfound' : 'unknown'), String(b.playerId || '').replace(/\D/g, '').length).run();

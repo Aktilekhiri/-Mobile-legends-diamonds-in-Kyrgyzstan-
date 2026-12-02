@@ -76,9 +76,9 @@ iframe{display:block;width:100%;border:0;background:var(--bg);min-height:60vh}
     var el=document.getElementById('badge');
     if(!tk||!api||document.hidden)return;
     try{
-      var r=await fetch(api+'/api/admin/orders',{headers:{Authorization:'Bearer '+tk}});
+      var r=await fetch(api+'/api/admin/orders-count',{headers:{Authorization:'Bearer '+tk}});
       if(!r.ok){el.classList.remove('on');return}
-      var d=await r.json(),n=(d.orders||[]).filter(function(o){return ['new','refund_due','manual'].indexOf(o.status)>-1&&!(o.status==='new'&&o.method==='Finik')}).length;
+      var d=await r.json(),n=d.n||0;
       el.textContent=n;el.classList.toggle('on',n>0);
     }catch(e){}
   }
@@ -87,8 +87,8 @@ iframe{display:block;width:100%;border:0;background:var(--bg);min-height:60vh}
     if(!tk||!api||document.hidden)return;
     try{var r=await fetch(api+'/api/admin/chats',{headers:{Authorization:'Bearer '+tk}});if(!r.ok)return;var d=await r.json();el.textContent=d.unread;el.classList.toggle('on',d.unread>0)}catch(e){}
   }
-  chBadge();setInterval(chBadge,20000);
-  badge();setInterval(badge,20000);
+  chBadge();setInterval(chBadge,45000);
+  badge();setInterval(badge,45000);
   window.addEventListener('storage',badge);
   show(location.hash==='#ipacc'?'ipacc':location.hash==='#chat'?'chat':location.hash==='#finance'?'finance':location.hash==='#accounts'?'accounts':(location.hash==='#reviews'?'reviews':(location.hash==='#clients'?'clients':(location.hash==='#bot'?'bot':'orders'))));
 })();

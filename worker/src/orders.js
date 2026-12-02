@@ -205,7 +205,18 @@ export async function getOrderPublic(env, id, secret) {
   return v;
 }
 
+let ordersIdx = false;
+async function ensureOrdersIdx(env) {
+  if (ordersIdx) return;
+  try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at)').run(); ordersIdx = true; } catch (e) { /* не критично */ }
+}
+// сколько заказов требует действия (для значка в админке): считаем по индексу статуса, без выгрузки списка
+export async function countActionable(env) {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM orders WHERE status IN ('new','refund_due','manual') AND NOT (status = 'new' AND method = 'Finik')").first();
+  return { n: r ? r.n : 0 };
+}
 export async function listOrders(env, status) {
+  await ensureOrdersIdx(env);
   const q = status && status !== 'all'
     ? env.DB.prepare('SELECT * FROM orders WHERE status = ? ORDER BY created_at DESC LIMIT 200').bind(status)
     : env.DB.prepare('SELECT * FROM orders ORDER BY created_at DESC LIMIT 200');

@@ -182,7 +182,7 @@ button:disabled{opacity:.5;cursor:default}
     token=sget(TK);msg('');
     if(!api()){msg('Не задан адрес API (api-config.js)','err');return}
     if(!token){show('loginBox');return}
-    msg('Загрузка заказов…','hint');load();clearInterval(timer);timer=setInterval(function(){if(!document.hidden&&token)load()},20000);
+    msg('Загрузка заказов…','hint');load();clearInterval(timer);timer=setInterval(function(){if(!document.hidden&&token)load()},45000);
   }
   $('loginBtn').onclick=async function(){var b=this;b.disabled=true;try{var d=await call('POST','/api/login',{password:$('pw').value});token=d.token;sset(TK,token);$('pw').value='';start()}catch(e){msg(e.message,'err')}b.disabled=false};
   $('pw').addEventListener('keydown',function(e){if(e.key==='Enter')$('loginBtn').click()});

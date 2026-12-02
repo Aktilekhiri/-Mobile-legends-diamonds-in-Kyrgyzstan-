@@ -139,6 +139,11 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
   }
   const minPrice = cat0 && cat0.cost > 0 ? Math.floor(cat0.cost * USD_KGS) * qty : (COMPETITOR_PRICES[region + ':' + pkg] ? COMPETITOR_PRICES[region + ':' + pkg].price : 20) * qty;
   if (!opts.promo && price < minPrice) return { error: 'Некорректная сумма заказа' };
+  // цена с сайта не ниже каталожной (shop_data.js, генерируется из index.html) минус 7%: запас на скидку выходных (−5%) и округление
+  if (!opts.promo) {
+    const refPack = ((SHOP.find(x => x.id === region) || { packs: [] }).packs.find(x => x.k === pkg)) || null;
+    if (refPack && refPack.p > 0 && price < Math.floor(refPack.p * 0.93) * qty) return { error: 'Цена изменилась, обновите страницу' };
+  }
 
   // защита от спама: не более 8 заказов с одного IP за час
   if (ip) {

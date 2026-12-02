@@ -26,14 +26,14 @@ iframe{display:block;width:100%;border:0;background:var(--bg);min-height:60vh}
 <body>
 
 <div class="frame">
-  <iframe id="f-orders" src="admin-orders.html" title="Заказы"></iframe>
-  <iframe id="f-reviews" class="hidden" src="admin-reviews.html" title="Отзывы"></iframe>
-  <iframe id="f-clients" class="hidden" src="admin-clients.html" title="Клиенты"></iframe>
-  <iframe id="f-bot" class="hidden" src="admin-bot.html" title="Бот"></iframe>
-  <iframe id="f-accounts" class="hidden" src="admin-accounts.html" title="Аккаунты"></iframe>
-  <iframe id="f-chat" class="hidden" src="admin-chat.html" title="Чат"></iframe>
-  <iframe id="f-finance" class="hidden" src="admin-finance.html" title="Финансы"></iframe>
-  <iframe id="f-ipacc" class="hidden" data-src="admin-ipacc.html" title="Учёт ИП"></iframe>
+  <iframe id="f-orders" src="/admin-orders.html" title="Заказы"></iframe>
+  <iframe id="f-reviews" class="hidden" src="/admin-reviews.html" title="Отзывы"></iframe>
+  <iframe id="f-clients" class="hidden" src="/admin-clients.html" title="Клиенты"></iframe>
+  <iframe id="f-bot" class="hidden" src="/admin-bot.html" title="Бот"></iframe>
+  <iframe id="f-accounts" class="hidden" src="/admin-accounts.html" title="Аккаунты"></iframe>
+  <iframe id="f-chat" class="hidden" src="/admin-chat.html" title="Чат"></iframe>
+  <iframe id="f-finance" class="hidden" src="/admin-finance.html" title="Финансы"></iframe>
+  <iframe id="f-ipacc" class="hidden" data-src="/admin-ipacc.html" title="Учёт ИП"></iframe>
 </div>
 <nav class="bn" aria-label="Разделы админки"><div class="bar" role="tablist">
   <button class="tab" role="tab" id="t-orders" aria-selected="true" data-t="orders"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Заказы</span> <span class="badge" id="badge" title="Требуют действия"></span></button>
@@ -45,7 +45,7 @@ iframe{display:block;width:100%;border:0;background:var(--bg);min-height:60vh}
   <button class="tab" role="tab" id="t-finance" aria-selected="false" data-t="finance"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg><span>Финансы</span></button>
   <button class="tab" role="tab" id="t-ipacc" aria-selected="false" data-t="ipacc"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span>Учёт</span></button>
 </div></nav>
-<script src="api-config.js"></script>
+<script src="/api-config.js"></script>
 <script>
 (function(){
   var cur='orders';

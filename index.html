@@ -2018,13 +2018,13 @@ const OFF_PKGS = [];
 let OFF_DYN = new Set();
 function packKey(p) { return p.key || p.k || (p.type === 'pass' ? p.name : p.diam + '+' + (p.bonus || 0)); }
 function isOffPack(regionKey, p) { const k = regionKey + ':' + packKey(p); return OFF_PKGS.includes(k) || OFF_DYN.has(k); }
-// Скидка выходного дня (суббота и воскресенье по времени Бишкека, UTC+6) на ходовые пакеты
+// Скидка дня (четверг — самый слабый день, суббота, воскресенье; время Бишкека, UTC+6) на ходовые пакеты
 const SALE = { pct: 5, rules: {
   global: p => p.name === 'Weekly Diamond Pass' || (p.type === 'diamond' && ((p.diam === 234 && p.bonus === 23) || (p.diam === 500 && p.bonus === 500))),
   freefire: p => ['110_diamonds', '341_diamonds', '572_diamonds'].includes(p.key),
   pubg: p => ['60_uc', '325_uc'].includes(p.key)
 } };
-function isWeekendSale() { const d = new Date(Date.now() + 6 * 3600 * 1000).getUTCDay(); return d === 0 || d === 6; }
+function isWeekendSale() { const d = new Date(Date.now() + 6 * 3600 * 1000).getUTCDay(); return d === 0 || d === 4 || d === 6; }
 function applySale(list, regionKey) {
   const rule = SALE.rules[regionKey];
   if (!rule || !isWeekendSale()) return list;
@@ -2475,7 +2475,7 @@ function closeLvVideo() { const m = document.getElementById('lvVidModal'); if (!
 function renderPackages() {
   renderGamePromo();
   { const e = document.getElementById('saleNote'), rk = packages[0] && packages[0].region;
-    if (e) { const has = rk && SALE.rules[rk]; e.hidden = !has; e.textContent = has ? (isWeekendSale() ? `🔥 Скидка выходного дня −${SALE.pct}% на ходовые пакеты (суббота и воскресенье)` : `🔥 В субботу и воскресенье −${SALE.pct}% на ходовые пакеты`) : ''; } }
+    if (e) { const has = rk && SALE.rules[rk]; e.hidden = !has; e.textContent = has ? (isWeekendSale() ? `🔥 Скидка дня −${SALE.pct}% на ходовые пакеты (четверг, суббота, воскресенье)` : `🔥 В четверг, субботу и воскресенье −${SALE.pct}% на ходовые пакеты`) : ''; } }
   { const sc = document.getElementById('starsCustom'); if (sc) sc.hidden = currentGame !== 'tgstars'; }
   const ask = document.getElementById('pkgAsk');   // подсказка: нужного пакета нет в списке
   if (ask) { if (currentGame === 'mlbb') { ask.innerHTML = '💬 Не нашли подходящее количество алмазов или цену? Напишите нам в <a href="https://wa.me/996555920204" target="_blank" rel="noopener">WhatsApp</a> или в <a href="https://t.me/DiamondKgSupport" target="_blank" rel="noopener">Telegram</a>: всё учтём и подберём нужный вариант.'; ask.hidden = false; } else { ask.hidden = true; ask.innerHTML = ''; } }
@@ -2501,7 +2501,7 @@ function renderPackages() {
         ? `<div class="pkg-amount" style="font-size:0.92rem; line-height:1.25">${p.name}</div>`
         : `<div class="pkg-amount"><span>${p.totalDiamonds}</span></div>${p.unit ? `<div class="pkg-bonus" style="color:var(--muted)">${p.unit}</div>` : ''}`}
       <div class="pkg-price">${p.sale ? `<s class="pkg-old">${p.oldPrice.toLocaleString()}</s> ` : ''}<strong>${p.price.toLocaleString()} Сом</strong></div>
-      ${p.sale ? `<div class="pkg-sale">🔥 −${p.sale}% выходные</div>` : ''}
+      ${p.sale ? `<div class="pkg-sale">🔥 −${p.sale}% акция</div>` : ''}
       ${p.out ? `<div class="pkg-out">Нет в наличии</div>` : `<span class="pkg-buy">Купить →</span>`}
       ${p.type === 'diamond' && p.bonus ? `<div class="pkg-bonus pkg-sum">= ${p.diam} + ${p.bonus} бонус</div>` : ''}
       ${p.discount ? `<div class="pkg-bonus" style="color:var(--gold)">-${p.discount}%</div>` : ''}

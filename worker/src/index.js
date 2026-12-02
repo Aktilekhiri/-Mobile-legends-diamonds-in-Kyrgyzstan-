@@ -46,7 +46,7 @@ function cors(req) {
 function json(req, data, status = 200, extra = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', ...cors(req), ...extra },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...cors(req), ...extra },
   });
 }
 const err = (req, msg, status = 400) => json(req, { error: msg }, status);

@@ -137,7 +137,7 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
     if (qty < 1 || qty > 10) return { error: 'Количество: от 1 до 10' };
     if (qty > 1 && (region === 'russia' || region === 'tgstars' || !cat0 || !cat0.offer || (game && (game.direct || game.type === 'gift_cards')) || /pass/i.test(pkg))) return { error: 'Для этого пакета количество изменить нельзя' };
   }
-  const minPrice = cat0 && cat0.cost > 0 ? Math.floor(cat0.cost * USD_KGS * 0.9) * qty : (COMPETITOR_PRICES[region + ':' + pkg] ? COMPETITOR_PRICES[region + ':' + pkg].price : 20) * qty;
+  const minPrice = cat0 && cat0.cost > 0 ? Math.floor(cat0.cost * USD_KGS) * qty : (COMPETITOR_PRICES[region + ':' + pkg] ? COMPETITOR_PRICES[region + ':' + pkg].price : 20) * qty;
   if (!opts.promo && price < minPrice) return { error: 'Некорректная сумма заказа' };
 
   // защита от спама: не более 8 заказов с одного IP за час

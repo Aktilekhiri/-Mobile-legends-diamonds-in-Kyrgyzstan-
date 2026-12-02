@@ -29,6 +29,9 @@ export async function startTopup(env, owner, amount, tgChat) {
   amount = Math.floor(Number(amount) || 0);
   if (amount < TOPUP_MIN || amount > TOPUP_MAX) return { error: `Сумма пополнения: от ${TOPUP_MIN} до ${TOPUP_MAX} сом`, status: 400 };
   await ensureWallet(env);
+  // не больше 5 неоплаченных пополнений в час на одного владельца
+  const pend = await env.DB.prepare("SELECT COUNT(*) AS c FROM wallet_topups WHERE owner = ? AND status = 'new' AND created_at > ?").bind(owner, Date.now() - 3600000).first();
+  if (pend && pend.c >= 5) return { error: 'Слишком много неоплаченных пополнений. Оплатите созданное или попробуйте через час.', status: 429 };
   const id = 'TU' + rnd(8);
   await env.DB.prepare('INSERT INTO wallet_topups (id, owner, amount, status, tg_chat, created_at) VALUES (?,?,?,?,?,?)').bind(id, owner, amount, 'new', tgChat || null, Date.now()).run();
   const back = tgChat ? 'https://t.me/' + BOT : SITE + '?wallet=1';

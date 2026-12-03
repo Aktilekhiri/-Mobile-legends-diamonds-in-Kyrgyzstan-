@@ -1149,5 +1149,7 @@ body.v2 .trust-icon svg,body.v2 .ficon svg{width:24px;height:24px}
 
 /* v28: скидка выходного дня */
 .sale-note{margin:8px 0 12px;padding:9px 12px;border-radius:12px;font-size:.88rem;background:rgba(255,160,40,.14)}
-.pkg-old{opacity:.6;font-size:.8em;margin-right:4px}
+.pkg-old{opacity:.65;font-size:.85em;margin-right:6px;text-decoration:line-through}
+.pkg-card.sale{border-color:#FFC93C!important;box-shadow:0 0 0 1px rgba(255,201,60,.45),0 8px 22px rgba(255,201,60,.25)}
+.pkg-badge{position:absolute;top:8px;left:8px;z-index:3;padding:3px 11px;border-radius:999px;background:linear-gradient(135deg,#FFD25E,#FF9F1C);color:#2A1600;font-size:.74rem;font-weight:800;box-shadow:0 3px 10px rgba(255,159,28,.4);white-space:nowrap}
 .pkg-sale{font-size:.7rem;font-weight:800;color:var(--gold,#e8a317);margin-top:2px}

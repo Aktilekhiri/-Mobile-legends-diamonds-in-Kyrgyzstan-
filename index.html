@@ -2485,12 +2485,15 @@ function renderPackages() {
   if (!cats.includes(pkgTab)) pkgTab = cats[0];
   tabsEl.hidden = !useTabs;
   tabsEl.innerHTML = useTabs ? cats.map(c => `<button type="button" role="tab" aria-selected="${c === pkgTab}" class="pkg-tab${c === pkgTab ? ' on' : ''}" onclick="setPkgTab(this.dataset.t)" data-t="${esc(c)}">${esc(c)}</button>`).join('') : '';
-  const list = useTabs ? packages.filter(p => pkgCat(p) === pkgTab) : packages;
-  let lastType = null, lastOut = false;
+  const list0 = useTabs ? packages.filter(p => pkgCat(p) === pkgTab) : packages;
+  const list = [...list0.filter(p => p.sale), ...list0.filter(p => !p.sale)];   // пакеты со скидкой дня показываем первыми
+  let lastType = null, lastOut = false, lastSale = false;
   const oneGroup = list.length > 0 && list.every(p => p.type === list[0].type);   // один тип пакетов: заголовок группы не нужен (например, Robux)
   grid.innerHTML = (currentGame === 'freefire' && pkgTab === 'Наборы уровня' ? lvVideoCard() : '') + list.map(p => {
     let head = '';
-    if (!useTabs && !oneGroup && p.type !== lastType) { head = `<div class="pkg-group">${p.type === 'pass' ? 'Пассы и наборы' : (p.unit ? p.unit.charAt(0).toUpperCase() + p.unit.slice(1) : 'Алмазы')}</div>`; lastOut = false; }
+    if (p.sale && !lastSale) { head = `<div class="pkg-group">🔥 Акция</div>`; lastSale = true; }
+    else if (!p.sale && lastSale) { lastSale = false; lastType = null; }
+    if (!p.sale && !useTabs && !oneGroup && p.type !== lastType) { head = `<div class="pkg-group">${p.type === 'pass' ? 'Пассы и наборы' : (p.unit ? p.unit.charAt(0).toUpperCase() + p.unit.slice(1) : 'Алмазы')}</div>`; lastOut = false; }
     if (p.out && !lastOut) head += `<div class="pkg-group">⏳ Нет в наличии</div>`;
     lastType = p.type; lastOut = !!p.out;
     return head + `

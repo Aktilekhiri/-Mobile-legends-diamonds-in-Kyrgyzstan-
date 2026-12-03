@@ -3069,19 +3069,7 @@ function waitCard(o, sec) {
   const id = esc(o.id);
   if (o.refund_req === 'balance' || o.refund_req === 'requisites') return `<div class="wait-card sent">✅ Запрос на возврат ${o.refund_req === 'balance' ? 'на баланс сайта' : 'на реквизиты оплаты'} отправлен. Мы проверяем заказ у исполнителя и ответим в ближайшее время. Если заказ успеет выполниться, возврат не потребуется.</div>`;
   if (o.refund_req === 'declined') return `<div class="wait-card sent">Заказ уже выполнен у исполнителя, поэтому возврат невозможен. Он скоро появится в игре. Спасибо за понимание!</div>`;
-  return `<div class="wait-card"><b>⏳ Заказ долго обрабатывается</b><p>Заказ долго обрабатывается у исполнителя из-за многочисленных заказов. С высокой вероятностью заказ будет выполнен, но это может занять до нескольких часов. Если не хотите ждать, выберите способ возврата средств. Спасибо за понимание!</p><div class="wait-btns">${o.can_balance !== false ? `<button type="button" class="btn-primary" onclick="askRefund('${id}','balance',this)">💰 Вернуть на баланс сайта</button>` : ''}<button type="button" class="btn-secondary" onclick="askRefund('${id}','requisites',this)">🏦 Вернуть на реквизиты оплаты</button></div></div>`;
-}
-async function askRefund(id, choice, btn) {
-  const card = btn.closest('.wait-card'); let sec = ''; try { sec = localStorage.getItem('dk_sec_' + id) || ''; } catch (e) {}
-  const label = choice === 'balance' ? 'на баланс сайта' : 'на реквизиты оплаты';
-  if (!confirm('Вернуть деньги ' + label + '? Если заказ успеет выполниться, возврат будет невозможен.')) return;
-  card.querySelectorAll('button').forEach(b => b.disabled = true);
-  try {
-    const r = await fetch(API_BASE() + '/api/orders/' + encodeURIComponent(id) + '/refund-request', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ choice, s: sec }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { dkToast(d.error || 'Не удалось отправить запрос'); card.querySelectorAll('button').forEach(b => b.disabled = false); return; }
-    card.outerHTML = waitCard({ id, status: 'processing', confirmed_at: 1, refund_req: choice });
-  } catch (e) { dkToast('Нет связи с сервером'); card.querySelectorAll('button').forEach(b => b.disabled = false); }
+  return `<div class="wait-card"><b>⏳ Заказ долго обрабатывается</b><p>Заказ долго обрабатывается у исполнителя из-за многочисленных заказов. С высокой вероятностью заказ будет выполнен, но это может занять до нескольких часов. Если хотите уточнить статус или вернуть деньги, напишите в поддержку. Спасибо за понимание!</p><div class="wait-btns"><a class="btn-primary" href="https://wa.me/996555920204" target="_blank" rel="noopener">💬 Написать в поддержку (WhatsApp)</a><a class="btn-secondary" href="https://t.me/DiamondKgSupport" target="_blank" rel="noopener">✈️ Написать в Telegram</a></div></div>`;
 }
 
 // ---------- Чат по заказу, баннер, уведомления ----------

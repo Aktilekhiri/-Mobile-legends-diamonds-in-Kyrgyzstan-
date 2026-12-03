@@ -761,7 +761,7 @@ body.has-banner .page{margin-top:var(--bnH,0)}
 .wait-card p{margin:6px 0 12px;font-size:.92rem;opacity:.85}
 .wait-card.sent{border-color:var(--accent);font-size:.92rem}
 .wait-btns{display:flex;flex-direction:column;gap:8px}
-.wait-btns .btn-primary,.wait-btns .btn-secondary{width:100%}
+.wait-btns .btn-primary,.wait-btns .btn-secondary{width:100%;text-align:center;text-decoration:none;box-sizing:border-box;display:block;padding:12px}
 
 #liveFeed .lf-marquee.drag,#gameFeed .lf-marquee.drag{cursor:grabbing;user-select:none}
 

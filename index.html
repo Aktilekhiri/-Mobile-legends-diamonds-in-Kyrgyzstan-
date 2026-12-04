@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head><script>if(top!==self){try{void top.location.href}catch(e){document.documentElement.style.display='none';try{top.location=self.location}catch(e2){}}}</script>
-<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=1';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
+<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=2';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-8VHWSKPLBM"></script>
 <script>
@@ -2895,7 +2895,7 @@ async function registerOrderDeferred(phone) {
       const resp = await fetch(API_BASE() + '/api/orders', {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, signal: ctrl.signal,
         body: JSON.stringify({
-          playerId: currentOrder.playerId, serverId: currentOrder.serverId, region: currentOrder.region,
+          lang: document.documentElement.lang === 'en' ? 'en' : 'ru', playerId: currentOrder.playerId, serverId: currentOrder.serverId, region: currentOrder.region,
           pkg: currentOrder.packageName, pkgLabel: currentOrder.label, price: currentOrder.price, qty: currentOrder.qty || 1,
           method: selectedMethod, phone: phone, deferNotify: true
         })
@@ -3063,7 +3063,7 @@ async function payWithFinik(ui) {
   btn.disabled = true; set('Создаём оплату…', '');
   try {
     const resp = await fetch(API_BASE() + '/api/orders/' + (window.FAST_PAY || 'finik'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ playerId: currentOrder.playerId, serverId: currentOrder.serverId, region: currentOrder.region, pkg: currentOrder.packageName, pkgLabel: currentOrder.label, price: currentOrder.price, qty: currentOrder.qty || 1, phone }) });
+      body: JSON.stringify({ lang: document.documentElement.lang === 'en' ? 'en' : 'ru', playerId: currentOrder.playerId, serverId: currentOrder.serverId, region: currentOrder.region, pkg: currentOrder.packageName, pkgLabel: currentOrder.label, price: currentOrder.price, qty: currentOrder.qty || 1, phone }) });
     const d = await resp.json().catch(() => ({}));
     if (resp.status === 401) { try { localStorage.removeItem('dk_user'); } catch (e) {} updateUserUI(); loginRequired(); }
     if (!resp.ok || !d.url) { set(d.error || 'Не удалось создать оплату. Переведите вручную ниже.', 'err'); btn.disabled = false; return; }
@@ -3321,7 +3321,7 @@ async function payWithWallet(ui) {
   btn.disabled = true; set('Оплачиваем с баланса…', '');
   try {
     const resp = await fetch(API_BASE() + '/api/orders/wallet', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ playerId: currentOrder.playerId, serverId: currentOrder.serverId, region: currentOrder.region, pkg: currentOrder.packageName, pkgLabel: currentOrder.label, price: currentOrder.price, qty: currentOrder.qty || 1, phone }) });
+      body: JSON.stringify({ lang: document.documentElement.lang === 'en' ? 'en' : 'ru', playerId: currentOrder.playerId, serverId: currentOrder.serverId, region: currentOrder.region, pkg: currentOrder.packageName, pkgLabel: currentOrder.label, price: currentOrder.price, qty: currentOrder.qty || 1, phone }) });
     const d = await resp.json().catch(() => ({}));
     if (!resp.ok || !d.id) { set(d.error || 'Не удалось оплатить с баланса', 'err'); btn.disabled = false; loadWallet(); return; }
     try { if (d.secret) localStorage.setItem('dk_sec_' + d.id, d.secret); } catch (e) {}
@@ -3418,7 +3418,7 @@ async function sendOrderToWhatsApp() {
         const resp = await fetch(String(window.DK_API).replace(/\/+$/, '') + '/api/orders', {
           method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, signal: ctrl.signal,
           body: JSON.stringify({
-            playerId: currentOrder.playerId, serverId: currentOrder.serverId, region: currentOrder.region,
+            lang: document.documentElement.lang === 'en' ? 'en' : 'ru', playerId: currentOrder.playerId, serverId: currentOrder.serverId, region: currentOrder.region,
             pkg: currentOrder.packageName,
             pkgLabel: currentOrder.label,
             price: currentOrder.price, qty: currentOrder.qty || 1, method: selectedMethod, phone: phone

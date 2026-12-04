@@ -16,14 +16,16 @@
   };
 
   /* ========== 2. ЯЗЫК ========== */
-  var lang = "ru";
+  /* не переводим: тексты людей (сообщения в чатах, отзывы) и помеченное data-notr */
+  var NOTR = "[data-notr], .dkc-m.me, .oc-m, .lr-card blockquote, .lr-reply p";
+  var lang = "ru", autoEn = false;
   try {
     var saved = localStorage.getItem("lang");
     if (saved === "ky" || saved === "en" || saved === "ru") lang = saved;
     else if (!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)) {
       /* выбора ещё не было: браузер не на русском/кыргызском (и не на языках СНГ) — открываем на английском */
       var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "ru"];
-      if (!Array.prototype.some.call(ls, function (x) { return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x)); })) lang = "en";
+      if (!Array.prototype.some.call(ls, function (x) { return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x)); })) { lang = "en"; autoEn = true; }
     }
   } catch (e) {}
 
@@ -353,7 +355,7 @@
     if (EN) return cb();
     if (window.DK_I18N_EN) { prepEn(); return cb(); }
     var s = document.getElementById("dkEnDict");
-    if (!s) { s = document.createElement("script"); s.id = "dkEnDict"; s.src = "/i18n-en.js?v=1"; document.head.appendChild(s); }
+    if (!s) { s = document.createElement("script"); s.id = "dkEnDict"; s.src = "/i18n-en.js?v=2"; document.head.appendChild(s); }
     s.addEventListener("load", function () { prepEn(); cb(); });
     s.addEventListener("error", function () { cb(); });
   }
@@ -398,6 +400,7 @@
         if (!p) return NodeFilter.FILTER_REJECT;
         var tag = p.nodeName;
         if (tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT" || tag === "CANVAS") return NodeFilter.FILTER_REJECT;
+        if (p.closest && p.closest(NOTR)) return NodeFilter.FILTER_REJECT;
         return n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
       }
     });
@@ -482,6 +485,7 @@
     if (l === lang) return;
     lang = l;
     try { localStorage.setItem("lang", l); } catch (e) {}
+    autoEn = false; { var h = document.getElementById("dkRuHint"); if (h) h.remove(); }
     markButtons();
     if (l === "en") loadEn(apply); else apply();
     /* Если для языка задан отдельный виджет Tawk — перезагружаем страницу */
@@ -509,11 +513,27 @@
     markButtons();
   }
 
+  /* английский включился сам (браузер не на русском): один раз предлагаем русский */
+  function ruHint() {
+    if (!autoEn || lang !== "en" || document.getElementById("dkRuHint")) return;
+    var b = document.createElement("div");
+    b.id = "dkRuHint"; b.setAttribute("data-notr", ""); b.setAttribute("role", "region"); b.setAttribute("aria-label", "Русская версия");
+    b.style.cssText = "position:fixed;left:12px;right:12px;bottom:84px;z-index:9999;max-width:420px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#101828;color:#fff;font:600 14px/1.3 Nunito,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)";
+    b.innerHTML = '<span style="flex:1">Сайт есть на русском языке</span><button type="button" data-a="ru" style="border:0;border-radius:10px;padding:8px 12px;background:#2E6BFF;color:#fff;font:700 13px Nunito,system-ui,sans-serif;cursor:pointer">RU</button><button type="button" data-a="x" aria-label="Закрыть" style="border:0;background:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 6px">✕</button>';
+    b.addEventListener("click", function (e) {
+      var a = e.target && e.target.getAttribute("data-a");
+      if (!a) return;
+      b.remove(); autoEn = false;
+      if (a === "ru") setLang("ru"); else { try { localStorage.setItem("lang", "en"); } catch (er) {} }
+    });
+    document.body.appendChild(b);
+  }
+
   function init() {
     initToggle();
     startObserver();
     if (lang === "ky") apply();
-    else if (lang === "en") { loadEn(apply); setTimeout(function () { document.documentElement.classList.remove("i18n-wait"); }, 3000); }
+    else if (lang === "en") { loadEn(apply); ruHint(); setTimeout(function () { document.documentElement.classList.remove("i18n-wait"); }, 3000); }
     if (TAWK_ENABLED) loadTawk();
   }
 

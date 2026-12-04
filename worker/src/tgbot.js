@@ -16,6 +16,7 @@ import { startTopup, startWalletOrder, linkTelegram, TOPUP_MIN, TOPUP_MAX } from
 import { ownerForTg, balanceOf, history as walletHistory } from './ledger.js';
 import { aiChat, aiReady } from './aichat.js';
 import { checkPromo, redeemPromo, normCode } from './promo.js';
+import { chatLang, noteChatLang, setChatLang } from './i18n.js';
 
 const PAGE = 8;
 const ST_LABEL = { new: 'Ждёт проверки оплаты', manual: 'Ждёт выдачи', processing: 'Зачисляется', delivered: 'Выдан ✅', refund_due: 'Возврат', refunded: 'Деньги возвращены', cancelled: 'Отменён' };
@@ -34,7 +35,7 @@ const setSt = (env, chat, st) => env.DB.prepare('INSERT INTO tg_sessions (chat_i
 const btn = (text, data, style) => style ? { text, callback_data: data, style } : { text, callback_data: data };   // style: primary (синяя) | success (зелёная) | danger (красная)
 const kb = rows => ({ inline_keyboard: rows });
 const CHANNEL = 'https://t.me/topupdiamondskg';
-const MENU = kb([[btn('🎮 Игры', 'games', 'primary')], [btn('🛒 Купить аккаунт', 'acc'), btn('💼 Продать аккаунт', 'sell')], [btn('📋 Мои заказы', 'orders'), btn('💰 Баланс', 'bal')], [btn('🎁 Промокод', 'promo', 'success')], [btn('💬 Поддержка', 'help'), { text: '📣 Наш канал', url: CHANNEL }], [{ text: '📄 Договор оферты', url: 'https://diamond.kg/terms/' }]]);
+const MENU = kb([[btn('🎮 Игры', 'games', 'primary')], [btn('🛒 Купить аккаунт', 'acc'), btn('💼 Продать аккаунт', 'sell')], [btn('📋 Мои заказы', 'orders'), btn('💰 Баланс', 'bal')], [btn('🎁 Промокод', 'promo', 'success')], [btn('💬 Поддержка', 'help'), { text: '📣 Наш канал', url: CHANNEL }], [{ text: '📄 Договор оферты', url: 'https://diamond.kg/terms/' }, btn('🌐 Language / Язык', 'lang')]]);
 const CANCEL = [btn('❌ Отмена', 'menu')];
 const money = n => Number(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
@@ -382,7 +383,7 @@ async function onCallback(env, cq) {
   { const rf = d.match(/^rf([bq]):([A-Z0-9-]{4,20})$/);
     if (rf && chat) {
       const r = await requestRefund(env, rf[2], '', null, rf[1] === 'b' ? 'balance' : 'requisites', chat);
-      await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: r.error ? String(r.error).slice(0, 190) : 'Запрос отправлен', show_alert: !!r.error });
+      await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: r.error ? String(r.error).slice(0, 190) : 'Запрос отправлен', show_alert: !!r.error, _chat: chat });
       if (!r.error) await tgApi(env, 'editMessageText', { chat_id: chat, message_id: mid, parse_mode: 'HTML', text: `✅ <b>Запрос на возврат ${rf[1] === 'b' ? 'на баланс' : 'на реквизиты оплаты'} по заказу ${esc(rf[2])} отправлен.</b>\nМы проверяем заказ у исполнителя и ответим здесь. Если заказ успеет выполниться, возврат не потребуется.`, reply_markup: { inline_keyboard: [] } });
       return;
     } }
@@ -392,6 +393,7 @@ async function onCallback(env, cq) {
   if (!chat) return;
   let st = await getSt(env, chat);
   if (d === 'menu') { await setSt(env, chat, {}); return show(env, chat, mid, welcome(), MENU); }
+  if (d === 'lang') { await setChatLang(env, chat, (await chatLang(env, chat)) === 'en' ? 'ru' : 'en'); await setSt(env, chat, {}); return show(env, chat, mid, welcome(), MENU); } // переключить RU ⇄ EN
   if (await onSellCallback(env, cq, d, st)) return;
   if (d === 'promo') { await setSt(env, chat, { step: 'pc' }); return show(env, chat, mid, '<b>🎁 Промокод</b>\nОтправьте ваш промокод одним сообщением (например, <code>DKG-XXXXXX</code>).\nПромокод даёт бесплатный Weekly Diamond Pass для Mobile Legends и работает только для Global-аккаунтов.', kb([CANCEL])); }
   if (d === 'acc') return showAccounts(env, chat, mid);
@@ -423,6 +425,7 @@ async function onMessage(env, msg) {
   const chat = msg.chat.id; if (msg.chat.type !== 'private') return;
   const text = String(msg.text || '').trim();
   { const lk = text.match(/^\/start\s+link_([A-Za-z0-9]{8})/i); if (lk) { const r = await linkTelegram(env, chat, lk[1]); await setSt(env, chat, {}); return send(env, chat, r.error ? '⚠️ ' + esc(r.error) : `✅ <b>Telegram привязан к аккаунту ${esc(r.label)}</b>\nБаланс теперь общий: ${money(r.balance)} сом. Его можно тратить и в боте, и на сайте.`, { reply_markup: MENU }); } }
+  if (/^\/lang/i.test(text)) { await setChatLang(env, chat, (await chatLang(env, chat)) === 'en' ? 'ru' : 'en'); await setSt(env, chat, {}); return send(env, chat, welcome(), { reply_markup: MENU }); }
   if (/^\/balance/i.test(text)) return showBalance(env, chat, 0);
   if (/^\/(start|menu)/i.test(text)) { await setSt(env, chat, {}); return send(env, chat, welcome(), { reply_markup: MENU }); }
   if (/^\/orders/i.test(text)) return showOrders(env, chat, 0);
@@ -484,7 +487,7 @@ async function onMessage(env, msg) {
     hist.push({ role: 'assistant', content: reply });
     st.ai = hist.slice(-14); await setSt(env, chat, st);
     const pay = (r.actions || []).find(x => x.type === 'pay');
-    return send(env, chat, esc(reply), pay ? { reply_markup: kb([[{ text: '⚡ Оплатить ' + money(pay.amount) + ' сом', url: pay.url }], [btn('« Меню', 'menu')]]) } : { reply_markup: MENU });
+    return send(env, chat, esc(reply), pay ? { reply_markup: kb([[{ text: '⚡ Оплатить ' + money(pay.amount) + ' сом', url: pay.url }], [btn('« Меню', 'menu')]]), _raw: true } : { reply_markup: MENU, _raw: true });
   }
   await send(env, chat, welcome(), { reply_markup: MENU });
 }
@@ -492,6 +495,8 @@ async function onMessage(env, msg) {
 export async function handleTgUpdate(env, u) {
   try {
     await ensureTg(env);
+    { const m = u.message || (u.callback_query && u.callback_query.message), from = (u.message || u.callback_query || {}).from;   // язык клиента по настройкам Telegram (один раз)
+      if (m && m.chat && m.chat.type === 'private' && from) await noteChatLang(env, m.chat.id, from.language_code); }
     if (u.callback_query) await onCallback(env, u.callback_query);
     else if (u.message) await onMessage(env, u.message);
   } catch (e) { console.log('tg update error', String(e && e.stack || e).slice(0, 400)); }

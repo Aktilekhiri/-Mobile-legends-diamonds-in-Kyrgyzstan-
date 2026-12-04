@@ -9,6 +9,7 @@ import { isManualDone, chargeDoubleDelivery, debtBlock } from './debts.js';
 import { marketHint, COMPETITOR_PRICES } from './competitors.js';
 import { sendOrderMail } from './mail.js';
 import { tgNotifyOrder, send, esc } from './tgapi.js';
+import { ensureOrderLang } from './i18n.js';
 import { refundOrderToWallet, credit, ownerForOrder, tellOwner, ownerLabel } from './ledger.js';
 import { SHOP } from './shop_data.js';
 
@@ -170,6 +171,7 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
   const secret = newSecret();
   const auto = !!(cat && (cat.cost * qty <= MAX_AUTO_COST_USD || opts.forceAuto));
   // номер заказа: DK-1001, DK-1002… (по порядку; старые заказы с длинными кодами DKXXXXXXXX остаются как есть)
+  await ensureOrderLang(env);
   for (let attempt = 0; attempt < 6; attempt++) {
     if (attempt < 4) {
       const r = await env.DB.prepare("SELECT MAX(CAST(SUBSTR(id, 4) AS INTEGER)) AS n FROM orders WHERE id LIKE 'DK-%'").first();
@@ -184,6 +186,8 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
       break;
     } catch (e) { if (attempt === 5) throw e; }
   }
+  // язык сайта при заказе (письма и уведомления по заказу); сбой не должен ломать заказ
+  if (b.lang === 'en') { try { await env.DB.prepare("UPDATE orders SET lang = 'en' WHERE id = ?").bind(id).run(); } catch (e) {} }
   // привязка к аккаунту (если клиент вошёл через Google); сбой не должен ломать заказ
   if (userId) { try { await env.DB.prepare('UPDATE orders SET user_id = ? WHERE id = ?').bind(userId, id).run(); } catch (e) {} }
   // секрет заказа: по нему клиент без входа может увидеть выданный код (колонка secret; сбой не должен ломать заказ)

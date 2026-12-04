@@ -1,10 +1,21 @@
 // Telegram-бот магазина (@diamond_kg_bot): вызовы Bot API и сообщения клиенту о заказе.
 // Работает, только если задан секрет TG_SHOP_BOT_TOKEN. Админ-уведомления уходят в TELEGRAM_CHAT_ID.
 import { defer } from './notify.js';
+import { chatLang, enBody, ensureOrderLang } from './i18n.js';
 
 export async function tgApi(env, method, body, timeoutMs = 10000, token) {
+  const shop = !token;
   token = token || env.TG_SHOP_BOT_TOKEN;
   if (!token) return null;
+  // бот магазина: сообщения клиенту на его языке. _lang (язык заказа с сайта) важнее языка чата, _chat — чат для answerCallbackQuery
+  if (body && (body._lang || body._chat || body._raw || body.chat_id != null)) {
+    const { _lang, _chat, _raw, ...rest } = body;
+    body = rest;
+    if (shop && /^(sendMessage|editMessageText|sendPhoto|editMessageCaption|editMessageReplyMarkup|answerCallbackQuery)$/.test(method)) {
+      const l = _lang || await chatLang(env, _chat != null ? _chat : body.chat_id);
+      if (l === 'en') body = enBody(body, _raw);
+    }
+  }
   try {
     const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(timeoutMs),
@@ -32,7 +43,8 @@ export function tgNotifyOrder(env, orderId, kind, titleOf) {
   if (!env.TG_SHOP_BOT_TOKEN) return;
   return defer(env, (async () => {
     try {
-      const o = await env.DB.prepare('SELECT id, region, pkg_label, price_kgs, player_id, server_id, tg_chat, user_id, method, delivery, fail_reason FROM orders WHERE id = ?').bind(orderId).first();
+      await ensureOrderLang(env);
+      const o = await env.DB.prepare('SELECT id, region, pkg_label, price_kgs, player_id, server_id, tg_chat, user_id, method, delivery, fail_reason, lang FROM orders WHERE id = ?').bind(orderId).first();
       if (!o) return;
       let chat = o.tg_chat;
       if (!chat && o.user_id) { try { const l = await env.DB.prepare('SELECT tg_chat FROM tg_links WHERE user_id = ? ORDER BY created_at DESC LIMIT 1').bind(o.user_id).first(); chat = l && l.tg_chat; } catch (e) { /* таблицы привязки ещё нет */ } }
@@ -46,7 +58,7 @@ export function tgNotifyOrder(env, orderId, kind, titleOf) {
         cancelled: `❌ <b>Заказ ${esc(o.id)} отменён</b>\nЕсли вы уже оплатили, напишите нам в WhatsApp +996 555 920 204, мы вернём деньги.`,
         refund: `↩️ <b>Заказ ${esc(o.id)} не удалось выполнить</b>\n` + (/region/i.test(String(o.fail_reason || '')) ? 'Регион вашего аккаунта не подходит для выбранного пакета. Выберите в форме регион, в котором создан аккаунт (для большинства это «Глобальный»), и оформите заказ ещё раз.\n' : '') + `Вернём ${esc(o.price_kgs)} сом на ваш счёт. Если вопросы, WhatsApp +996 555 920 204.`,
       }[kind];
-      if (t) await send(env, chat, t, { reply_markup: MENU_BTN });
+      if (t) await send(env, chat, t, { reply_markup: MENU_BTN, ...(o.tg_chat ? {} : { _lang: o.lang === 'en' ? 'en' : 'ru' }) }); // заказ из бота: язык чата; с сайта: язык сайта при заказе
     } catch (e) { /* не критично */ }
   })());
 }

@@ -148,5 +148,7 @@ async function notifyDrift(env, drift) {
   let cur = {}; try { cur = JSON.parse(env.CATALOG_COSTS9 || '{}') || {}; } catch (e) {}
   for (const d of drift) cur[d.ck] = d.live;
   const val = JSON.stringify(cur);
-  await notify(env, 'Замените значение секрета CATALOG_COSTS9 целиком на строку ниже (там уже есть прежние ключи):\n\n' + val.slice(0, 3600) + (val.length > 3600 ? '\n\n⚠️ Строка слишком длинная для сообщения, попросите Claude разделить секрет.' : ''));
+  const head = 'Замените значение секрета CATALOG_COSTS9 целиком на строку ниже (там уже есть прежние ключи). Нажмите на строку, чтобы скопировать:\n\n';
+  if (head.length + val.length <= 3900) await notify(env, head + val, null, { entities: [{ type: 'code', offset: head.length, length: val.length }] });   // моноширинный блок: в Telegram копируется нажатием
+  else await notify(env, head + val.slice(0, 3000) + '\n\n⚠️ Строка слишком длинная для одного сообщения, попросите Claude разделить секрет.');
 }

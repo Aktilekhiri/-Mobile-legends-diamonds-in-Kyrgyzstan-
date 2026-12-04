@@ -9,13 +9,13 @@ export function defer(env, p) {
   return safe;
 }
 
-export function notify(env, text, markup) {
+export function notify(env, text, markup, extra) {   // extra: доп. поля sendMessage (например entities)
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
   return defer(env, (async () => {
     try {
       await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: String(text).slice(0, 3900), ...(markup ? { reply_markup: markup } : {}) }),
+        body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: String(text).slice(0, 3900), ...(markup ? { reply_markup: markup } : {}), ...(extra || {}) }),
         signal: AbortSignal.timeout(10000),
       });
     } catch (e) { /* уведомление не критично */ }

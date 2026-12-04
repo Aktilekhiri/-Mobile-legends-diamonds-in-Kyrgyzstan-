@@ -54,7 +54,8 @@ const gameTitle = region => GAME_TITLE[region] || 'Mobile Legends';
 export function orderCard(o) {
   const cat = catEntry(o.region, o.pkg);
   const fee = Number(o.fee_kgs) || 0;
-  const pr = cat && cat.cost > 0 ? Math.round(o.price_kgs - cat.cost * USD_KGS - fee) : null;
+  const cost = Number(o.cost_usd) > 0 ? Number(o.cost_usd) : (cat && cat.cost > 0 ? cat.cost : 0); // реальная себестоимость заказа, если уже известна
+  const pr = cost > 0 ? Math.round(o.price_kgs - cost * USD_KGS - fee) : null;
   return `🎮 ${gameTitle(o.region)} · ${o.pkg_label}\nID ${o.player_id}${!o.server_id || o.server_id === '-' ? '' : ' (' + o.server_id + ')'}\n💰 ${o.price_kgs} сом` + (pr === null ? '' : ` · прибыль ${pr >= 0 ? '+' : '−'}${Math.abs(pr)} сом`) + (fee ? ` (комиссия ${fee} сом)` : '');
 }
 
@@ -346,7 +347,11 @@ export async function syncFromFz(env, o, fz) {
       return;
     }
     // атомарно: уведомления уходят только при первом переходе в «выдан» (вебхук FazerCards и опрос приходят повторно)
-    const patch = { status: 'delivered', fz_status: st, fz_order_id: fz.id || o.fz_order_id, finished_at: Date.now(), fail_reason: '', ...(isCode ? { delivery: codes.join('\n') } : {}) };
+    // себестоимость = сколько FazerCards реально списал (если цена правдоподобна: 0.5–2× от каталожной), чтобы прибыль в финансах была точной
+    const realCost = Number(fz.price) || 0, oldCost = Number(o.cost_usd) || 0;
+    const costFix = realCost > 0 && (!oldCost || (realCost / oldCost > 0.5 && realCost / oldCost < 2)) ? { cost_usd: Math.round(realCost * 10000) / 10000 } : {};
+    if (costFix.cost_usd) o = { ...o, cost_usd: costFix.cost_usd };
+    const patch = { status: 'delivered', fz_status: st, fz_order_id: fz.id || o.fz_order_id, finished_at: Date.now(), fail_reason: '', ...costFix, ...(isCode ? { delivery: codes.join('\n') } : {}) };
     const keys = Object.keys(patch);
     const upd = await env.DB.prepare(`UPDATE orders SET ${keys.map(k => k + ' = ?').join(', ')}, updated_at = ? WHERE id = ? AND status != 'delivered'`).bind(...keys.map(k => patch[k]), Date.now(), o.id).run();
     if (!upd.meta.changes) return;

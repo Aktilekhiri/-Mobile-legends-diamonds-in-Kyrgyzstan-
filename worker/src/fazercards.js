@@ -47,7 +47,8 @@ function extractCodes(o) {
 }
 function normalize(o) {
   if (!o || typeof o !== 'object') return {};
-  return { id: o.id || '', status: o.status || '', fail_reason: o.fail_reason || '', codes: extractCodes(o) };
+  // price: сколько FazerCards реально списал (USD), для точной себестоимости заказа
+  return { id: o.id || '', status: o.status || '', fail_reason: o.fail_reason || '', codes: extractCodes(o), price: Number(o.total_usd != null ? o.total_usd : o.price_usd) || 0 };
 }
 
 // Создать заказ. Один и тот же idempotencyKey безопасно повторять: вернётся тот же заказ, повторного списания не будет.
@@ -130,7 +131,8 @@ function combine(parts) {
   else if (st.every(x => x === 'completed' || x === 'refund') ) status = 'partial';
   else if (st.some(x => x === 'failed')) status = 'failed';
   else if (st.every(x => x === 'created')) status = 'created';
-  return { id: parts.map(p => p.id).join(','), status, fail_reason: parts.map(p => p.fail_reason).filter(Boolean).join('; '), codes: parts.flatMap(p => p.codes || []) };
+  const price = parts.every(p => p.price > 0) ? parts.reduce((a, p) => a + p.price, 0) : 0;
+  return { id: parts.map(p => p.id).join(','), status, price, fail_reason: parts.map(p => p.fail_reason).filter(Boolean).join('; '), codes: parts.flatMap(p => p.codes || []) };
 }
 
 export async function fzGetOrder(env, fzOrderId) {
@@ -168,12 +170,17 @@ function candidates(type, category) {
   for (const t of TYPE_NAMES[type] || [type]) for (let k = 0; k < PATTERNS.length; k++) out.push({ path: '/api/v2/' + t + PATTERNS[k](category), whole: k === PATTERNS.length - 1 });
   return out;
 }
-function collectOfferIds(node, out, depth) {
+// prices (Map, необязательно): offer_id → цена USD, если у оффера есть price_usd
+function collectOfferIds(node, out, depth, prices) {
   if (!node || depth > 6) return out;
-  if (Array.isArray(node)) { for (const x of node) collectOfferIds(x, out, depth + 1); return out; }
+  if (Array.isArray(node)) { for (const x of node) collectOfferIds(x, out, depth + 1, prices); return out; }
   if (typeof node === 'object') {
-    for (const k of ['offer_id', 'card_id', 'offerId', 'cardId', 'sku']) if (typeof node[k] === 'string' || typeof node[k] === 'number') out.add(String(node[k]));
-    for (const v of Object.values(node)) if (v && typeof v === 'object') collectOfferIds(v, out, depth + 1);
+    for (const k of ['offer_id', 'card_id', 'offerId', 'cardId', 'sku']) if (typeof node[k] === 'string' || typeof node[k] === 'number') {
+      out.add(String(node[k]));
+      const pr = Number(node.price_usd);
+      if (prices && pr > 0) prices.set(String(node[k]), pr);
+    }
+    for (const v of Object.values(node)) if (v && typeof v === 'object') collectOfferIds(v, out, depth + 1, prices);
   }
   return out;
 }
@@ -196,8 +203,9 @@ export async function fzListOffers(env, type, category, tplIdx) {
     try {
       const d = await call(env, 'GET', all[i].path);
       const root = all[i].whole ? findCategoryNode(d, category, 0) : d;
-      const ids = root ? collectOfferIds(root, new Set(), 0) : new Set();
-      if (ids.size) return { ids, tplIdx: i };
+      const prices = new Map();
+      const ids = root ? collectOfferIds(root, new Set(), 0, prices) : new Set();
+      if (ids.size) return { ids, prices, tplIdx: i };
       const arr = d && (d.items || d.offers || d.data || d.cards);
       const first = Array.isArray(arr) ? arr[0] : null;
       tried.push(all[i].path + ' → без офферов (' + (Array.isArray(arr) ? 'элементов: ' + arr.length + ', первый: ' + JSON.stringify(first || {}).slice(0, 260) : 'поля: ' + Object.keys(d || {}).slice(0, 6).join(',')) + ')');

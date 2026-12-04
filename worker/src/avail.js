@@ -1,7 +1,7 @@
 // Автопроверка наличия паков у FazerCards. Раз в 15 минут (из cron) сверяем каталог поставщика с нашим.
 // Пак, которого нет у поставщика два раза подряд, скрывается на сайте и перестаёт приниматься в заказ; вернулся — включается сам.
 // Состояние хранится в таблице meta: avail_off (отключённые), avail_miss (счётчики пропаж), avail_forced (ручное «вернуть», 24 ч), avail_tpl (рабочий путь API), avail_cur (курсор).
-import { CATALOGS, OFF_PKGS } from './catalog.js';
+import { CATALOGS, OFF_PKGS, USD_KGS } from './catalog.js';
 import { SHOP } from './shop_data.js';
 import { fzCategoryOf, fzTypeOf, fzListOffers } from './fazercards.js';
 import { notify } from './notify.js';
@@ -10,6 +10,7 @@ const MISS_TO_OFF = 2;               // сколько проверок подр
 const GLITCH_SHARE = 0.4;            // если пропало больше 40% категории сразу, считаем сбоем и ничего не отключаем
 const FORCE_MS = 24 * 3600 * 1000;
 const PRIORITY = ['global', 'russia', 'freefire', 'roblox', 'tgstars'];
+const COST_DRIFT = 0.03;             // цена у FazerCards отличается от себестоимости в секрете больше чем на 3% — сообщаем
 const PER_RUN = 8;                   // остальные категории проверяем по кругу, чтобы не упереться в лимит запросов Workers
 let ready = false;
 
@@ -46,7 +47,7 @@ function plan(env) {
     for (const p of g.packs) {
       const e = cat[p.k]; if (!e || !e.offer) continue;
       if (!byCat.has(category)) byCat.set(category, { key: g.id, category, type: fzTypeOf(g.id), packs: [] });
-      byCat.get(category).packs.push({ key: g.id + ':' + p.k, offers: String(e.offer).split('|') });
+      byCat.get(category).packs.push({ key: g.id + ':' + p.k, ck: g.id + '|' + p.k, offers: String(e.offer).split('|'), cost: Number(e.cost) || 0, kgs: Number(p.p) || 0 });
     }
   }
   return byCat;
@@ -55,7 +56,7 @@ function plan(env) {
 // force=true — проверить все категории (кнопка в админке). Возвращает отчёт.
 export async function syncAvailability(env, { force = false, now = Date.now() } = {}) {
   if (!force && new Date(now).getUTCMinutes() % 15 !== 0) return null;
-  const report = { checked: 0, failed: [], off: [], back: [], glitch: [] };
+  const report = { checked: 0, failed: [], off: [], back: [], glitch: [], drift: [] };
   const byCat = plan(env);
   const all = [...byCat.values()];
   let pick = all;
@@ -71,6 +72,7 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
   const dead = new Set(); // тип, для которого поиск пути в этом запуске уже не удался: не повторяем (лимит запросов Workers)
   const off = await getJson(env, 'avail_off'), miss = await getJson(env, 'avail_miss'), forced = await getJson(env, 'avail_forced');
   const msgs = [];
+  const warned = await getJson(env, 'cost_warn'), drift = [];
   for (const c of pick) {
     let res;
     const known = Number.isInteger(tpls[c.type]) ? tpls[c.type] : -1;
@@ -93,10 +95,23 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
         if (off[p.key] && off[p.key].reason === 'нет у FazerCards') { delete off[p.key]; report.back.push(p.key); msgs.push(`✅ ${p.key}: пак снова есть у FazerCards, на сайте включён.`); }
       }
     }
+    // сверка себестоимости: цена у FazerCards против секрета CATALOG_COSTS*
+    for (const p of c.packs) {
+      if (!(p.cost > 0) || !res.prices || absentKeys.has(p.key) || !p.offers.every(o => res.prices.has(o))) continue;
+      const live = Math.round(p.offers.reduce((a, o) => a + res.prices.get(o), 0) * 10000) / 10000;
+      const r = live / p.cost;
+      if (r < 0.5 || r > 2) continue; // неправдоподобно: скорее сбой чтения
+      if (Math.abs(r - 1) <= COST_DRIFT) { if (warned[p.ck]) delete warned[p.ck]; continue; }
+      const d = { key: p.key, ck: p.ck, was: p.cost, live, kgs: p.kgs };
+      report.drift.push(d);
+      if (!force && (!warned[p.ck] || Math.abs(warned[p.ck] / live - 1) > 0.01)) { warned[p.ck] = live; drift.push(d); } // одно сообщение на каждое изменение цены
+    }
   }
   for (const k of Object.keys(forced)) if (now - forced[k] > FORCE_MS) delete forced[k];
   await setMeta(env, 'avail_off', JSON.stringify(off)); await setMeta(env, 'avail_miss', JSON.stringify(miss)); await setMeta(env, 'avail_forced', JSON.stringify(forced));
+  await setMeta(env, 'cost_warn', JSON.stringify(warned));
   if (msgs.length) await notify(env, msgs.join('\n').slice(0, 3500));
+  if (drift.length) await notifyDrift(env, drift);
   if (report.glitch.length && !force) {
     const last = Number(await getMeta(env, 'avail_glitch_at')) || 0;
     if (now - last > 6 * 3600 * 1000) { await setMeta(env, 'avail_glitch_at', now); await notify(env, '⚠️ Проверка каталога: сразу много паков пропало (' + report.glitch.join(', ') + '). Похоже на сбой чтения, ничего не отключал.'); }
@@ -120,4 +135,18 @@ export async function adminForceOn(env, key) {
 export async function adminAvailability(env) {
   const off = await getOffMap(env);
   return { off: Object.entries(off).map(([key, v]) => ({ key, since: v.since, reason: v.reason })), static: OFF_PKGS };
+}
+
+// Сообщение о новой себестоимости: что изменилось, какая теперь прибыль и готовое значение секрета CATALOG_COSTS9
+async function notifyDrift(env, drift) {
+  const profit = (kgs, usd) => Math.round(kgs - usd * USD_KGS - kgs * 0.02); // минус комиссия Finik 2%
+  const lines = drift.map(d => {
+    const pct = Math.round((d.live / d.was - 1) * 100), now = profit(d.kgs, d.live);
+    return `${now < 0 ? '⚠️ В МИНУС ' : ''}${d.key}: было $${d.was}, стало $${d.live} (${pct > 0 ? '+' : ''}${pct}%), прибыль ${profit(d.kgs, d.was)} → ${now} сом`;
+  });
+  await notify(env, ('💲 FazerCards изменил цены, себестоимость в секрете устарела:\n' + lines.join('\n')).slice(0, 3500));
+  let cur = {}; try { cur = JSON.parse(env.CATALOG_COSTS9 || '{}') || {}; } catch (e) {}
+  for (const d of drift) cur[d.ck] = d.live;
+  const val = JSON.stringify(cur);
+  await notify(env, 'Замените значение секрета CATALOG_COSTS9 целиком на строку ниже (там уже есть прежние ключи):\n\n' + val.slice(0, 3600) + (val.length > 3600 ? '\n\n⚠️ Строка слишком длинная для сообщения, попросите Claude разделить секрет.' : ''));
 }

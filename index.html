@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head><script>if(top!==self){try{void top.location.href}catch(e){document.documentElement.style.display='none';try{top.location=self.location}catch(e2){}}}</script>
-<meta charset="UTF-8">
+<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=1';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-8VHWSKPLBM"></script>
 <script>
@@ -1353,11 +1353,11 @@
     <a href="#" onclick="showPage('orders')" id="nav-orders">Заказы</a>
     <span class="online-dot">Онлайн</span>
     <button type="button" class="theme-btn" id="themeBtn" onclick="cycleTheme()" aria-label="Сменить тему оформления" title="Тема"><span class="tb-sw"></span></button>
-    <div class="lang-toggle"><button class="active">RU</button><button>KY</button></div>
+    <div class="lang-toggle"><button class="active">RU</button><button>KY</button><button>EN</button></div>
     <button type="button" class="user-name" id="userNameDisplay" onclick="toggleAuthModal()">👤 Войти</button>
     <a href="#" class="nav-cta" onclick="showPage('catalog')">💎 Купить →</a>
   </div>
-  <div class="lang-toggle nav-lang-m"><button class="active">RU</button><button>KY</button></div>
+  <div class="lang-toggle nav-lang-m"><button class="active">RU</button><button>KY</button><button>EN</button></div>
   <button type="button" class="theme-btn m" id="themeBtnM" onclick="cycleTheme()" aria-label="Сменить тему оформления" title="Тема"><span class="tb-sw"></span></button>
   <a href="#reviews" class="rv-btn" onclick="goReviews(event)" aria-label="Отзывы" title="Отзывы"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg></a>
   <button type="button" class="nav-bal" id="navBal" hidden onclick="toggleAuthModal()" aria-label="Баланс">💰 <span id="navBalV">0</span><span class="nb-s"> сом</span></button>

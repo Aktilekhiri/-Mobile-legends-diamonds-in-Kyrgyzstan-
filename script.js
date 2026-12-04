@@ -1,4 +1,4 @@
-/* MLBBDiamond.kg — язык RU/KY + чат Tawk.to */
+/* MLBBDiamond.kg — язык RU/KY/EN + чат Tawk.to */
 (function () {
   "use strict";
 
@@ -17,7 +17,15 @@
 
   /* ========== 2. ЯЗЫК ========== */
   var lang = "ru";
-  try { lang = localStorage.getItem("lang") === "ky" ? "ky" : "ru"; } catch (e) {}
+  try {
+    var saved = localStorage.getItem("lang");
+    if (saved === "ky" || saved === "en" || saved === "ru") lang = saved;
+    else if (!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)) {
+      /* выбора ещё не было: браузер не на русском/кыргызском (и не на языках СНГ) — открываем на английском */
+      var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "ru"];
+      if (!Array.prototype.some.call(ls, function (x) { return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x)); })) lang = "en";
+    }
+  } catch (e) {}
 
   function tawkId(l) { return TAWK[l] || TAWK.ru; }
   var loadedTawkId = tawkId(lang);
@@ -331,11 +339,47 @@
     [/✅ Выбран (.+?)\. Переведите сумму/, "✅ $1 тандалды. Сумманы"]
   ];
 
+  /* Английский: словарь в /i18n-en.js (грузится только для EN) */
+  var EN = null, enFrag = null, enCache = new Map(), CYR = /[А-Яа-яЁё]/;
+  var hasOwn = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  function prepEn() {
+    EN = window.DK_I18N_EN || null;
+    if (!EN) return;
+    /* запасной вариант для склеенных строк: заменяем известные куски (от 6 символов, длинные первыми) */
+    var keys = Object.keys(EN.d).filter(function (k) { return k.length >= 6 && CYR.test(k); }).sort(function (a, b) { return b.length - a.length; });
+    enFrag = keys.length ? new RegExp(keys.map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|"), "g") : null;
+  }
+  function loadEn(cb) {
+    if (EN) return cb();
+    if (window.DK_I18N_EN) { prepEn(); return cb(); }
+    var s = document.getElementById("dkEnDict");
+    if (!s) { s = document.createElement("script"); s.id = "dkEnDict"; s.src = "/i18n-en.js?v=1"; document.head.appendChild(s); }
+    s.addEventListener("load", function () { prepEn(); cb(); });
+    s.addEventListener("error", function () { cb(); });
+  }
+  function trEn(core) {
+    if (enCache.has(core)) return enCache.get(core);
+    var out = hasOwn(EN.d, core) ? EN.d[core] : null;
+    if (out === null) {
+      out = core;
+      for (var i = 0; i < EN.p.length; i++) {
+        var pm = core.match(EN.p[i][0]);
+        if (pm) { out = EN.p[i][1].replace("$1", trEn(pm[1])); break; }
+      }
+      for (var j = 0; j < EN.r.length; j++) out = out.replace(EN.r[j][0], EN.r[j][1]);
+      if (CYR.test(out) && hasOwn(EN.d, out)) out = EN.d[out];
+      if (CYR.test(out) && enFrag) out = out.replace(enFrag, function (f) { return EN.d[f]; });
+    }
+    if (enCache.size > 5000) enCache.clear();
+    enCache.set(core, out);
+    return out;
+  }
   function tr(str) {
     var m = str.match(/^(\s*)([\s\S]*?)(\s*)$/);
     var core = m[2];
-    if (!core) return str;
-    var out = Object.prototype.hasOwnProperty.call(KY, core) ? KY[core] : core;
+    if (!core || !CYR.test(core)) return str;
+    if (lang === "en") return EN ? m[1] + trEn(core) + m[3] : str;
+    var out = hasOwn(KY, core) ? KY[core] : core;
     if (out === core) {
       for (var i = 0; i < RULES.length; i++) out = out.replace(RULES[i][0], RULES[i][1]);
     }
@@ -362,50 +406,55 @@
   }
 
   function eachAttr(fn) {
-    var els = document.querySelectorAll("[placeholder],[aria-label]");
+    var els = document.querySelectorAll("[placeholder],[aria-label],[title]");
     for (var i = 0; i < els.length; i++) {
-      ["placeholder", "aria-label"].forEach(function (a) {
+      ["placeholder", "aria-label", "title"].forEach(function (a) {
         if (els[i].hasAttribute(a)) fn(els[i], a);
       });
     }
   }
 
+  /* документы: на английском ведём на /en/... */
+  var DOCS = { "/terms/": "/en/terms/", "/refund/": "/en/refund/", "/privacy/": "/en/privacy/", "/delivery/": "/en/delivery/" };
+  var origTitle = null, setTitle = null;
   function apply() {
     if (observer) observer.disconnect();
-    document.documentElement.lang = lang;
-
-    if (lang === "ky") {
-      eachTextNode(function (n) {
-        var cur = n.nodeValue;
-        var rec = store.get(n);
-        if (rec && cur === rec.t) return;
-        var t = tr(cur);
-        if (t !== cur) { store.set(n, { o: cur, t: t }); n.nodeValue = t; }
-      });
-      eachAttr(function (el, a) {
-        var key = "data-ru-" + a;
-        var orig = el.hasAttribute(key) ? el.getAttribute(key) : el.getAttribute(a);
-        var t = tr(orig);
-        if (t !== orig) { el.setAttribute(key, orig); el.setAttribute(a, t); }
-      });
-    } else {
-      eachTextNode(function (n) {
-        var rec = store.get(n);
-        if (rec && n.nodeValue === rec.t) { n.nodeValue = rec.o; store.delete(n); }
-      });
-      eachAttr(function (el, a) {
-        var key = "data-ru-" + a;
-        if (el.hasAttribute(key)) { el.setAttribute(a, el.getAttribute(key)); el.removeAttribute(key); }
-      });
+    var on = lang === "ky" || (lang === "en" && !!EN);
+    document.documentElement.lang = on ? lang : "ru";
+    eachTextNode(function (n) {
+      var cur = n.nodeValue, rec = store.get(n);
+      var orig = rec && cur === rec.t ? rec.o : cur;
+      if (rec && cur === rec.t && rec.l === lang && on) return;
+      var t = on ? tr(orig) : orig;
+      if (t !== orig) { store.set(n, { o: orig, t: t, l: lang }); if (cur !== t) n.nodeValue = t; }
+      else if (rec) { store.delete(n); if (cur !== orig) n.nodeValue = orig; }
+    });
+    eachAttr(function (el, a) {
+      var key = "data-ru-" + a;
+      var orig = el.hasAttribute(key) ? el.getAttribute(key) : el.getAttribute(a);
+      var t = on ? tr(orig) : orig;
+      if (t !== orig) { el.setAttribute(key, orig); el.setAttribute(a, t); }
+      else if (el.hasAttribute(key)) { el.setAttribute(a, orig); el.removeAttribute(key); }
+    });
+    if (document.title !== setTitle) origTitle = document.title; /* сайт сам сменил заголовок */
+    var tt = on ? tr(origTitle) : origTitle;
+    if (tt !== document.title) document.title = tt;
+    setTitle = document.title;
+    var links = document.querySelectorAll("a[href]");
+    for (var i = 0; i < links.length; i++) {
+      var el = links[i], ru = el.getAttribute("data-ru-href"), h = ru || el.getAttribute("href");
+      if (!hasOwn(DOCS, h)) continue;
+      if (lang === "en") { if (!ru) el.setAttribute("data-ru-href", h); el.setAttribute("href", DOCS[h]); }
+      else if (ru) { el.setAttribute("href", ru); el.removeAttribute("data-ru-href"); }
     }
-
+    document.documentElement.classList.remove("i18n-wait");
     if (observer) observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
   /* Переводим и то, что сайт рисует динамически (пакеты, заказы, подсказки) */
   function startObserver() {
     observer = new MutationObserver(function () {
-      if (lang !== "ky" || scheduled) return;
+      if (lang === "ru" || scheduled) return;
       scheduled = true;
       requestAnimationFrame(function () { scheduled = false; apply(); });
     });
@@ -415,8 +464,10 @@
   /* alert() на выбранном языке */
   var nativeAlert = window.alert;
   window.alert = function (msg) {
-    nativeAlert.call(window, lang === "ky" ? tr(String(msg)) : msg);
+    nativeAlert.call(window, lang !== "ru" ? tr(String(msg)) : msg);
   };
+  var nativeConfirm = window.confirm;
+  window.confirm = function (msg) { return nativeConfirm.call(window, lang !== "ru" ? tr(String(msg)) : msg); };
 
   /* ========== 5. ПЕРЕКЛЮЧАТЕЛЬ RU / KY ========== */
   function markButtons() {
@@ -432,7 +483,7 @@
     lang = l;
     try { localStorage.setItem("lang", l); } catch (e) {}
     markButtons();
-    apply();
+    if (l === "en") loadEn(apply); else apply();
     /* Если для языка задан отдельный виджет Tawk — перезагружаем страницу */
     if (tawkId(l) !== loadedTawkId) location.reload();
   }
@@ -444,14 +495,15 @@
       var box = document.createElement("div");
       box.className = "lang-toggle";
       box.style.margin = "12px 16px";
-      box.innerHTML = "<button>RU</button><button>KY</button>";
+      box.innerHTML = "<button>RU</button><button>KY</button><button>EN</button>";
       mm.appendChild(box);
     }
     var btns = document.querySelectorAll(".lang-toggle button");
     for (var i = 0; i < btns.length; i++) {
       btns[i].addEventListener("click", function (e) {
         e.stopPropagation();
-        setLang(this.textContent.trim().toLowerCase() === "ky" ? "ky" : "ru");
+        var c = this.textContent.trim().toLowerCase();
+        setLang(c === "ky" || c === "en" ? c : "ru");
       });
     }
     markButtons();
@@ -461,6 +513,7 @@
     initToggle();
     startObserver();
     if (lang === "ky") apply();
+    else if (lang === "en") { loadEn(apply); setTimeout(function () { document.documentElement.classList.remove("i18n-wait"); }, 3000); }
     if (TAWK_ENABLED) loadTawk();
   }
 

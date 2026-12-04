@@ -11,6 +11,7 @@
 - `index.html` (~550 КБ, не читать целиком, искать через grep): каталог. Внутри inline JSON `gamesData` (цены, пакеты), `GC_IMG`, `pkgImg()`, `CAT_SERVICES` (порядок раздела подарочных карт), `CAT_GIFT`, `CAT_ALIAS`, `CAT_SUB`, словарь hints, описания игр. `json.dumps` круглит JSON без потерь.
 - `admin*.html`: админка (orders, finance, accounts, clients, reviews, chat, bot, gd, ipacc, self). Пароль админки хранится секретом ADMIN_PASSWORD.
 - `script.js`, `chat.js`, `accounts.js`, `api-config.js` (адрес воркера), `styles.css`, `theme.css`.
+- Языки RU/KY/EN: `script.js` переводит текст страницы на лету по словарю (KY внутри `script.js`, EN в `i18n-en.js`, грузится только для EN; браузер не на языке СНГ → EN по умолчанию). Новый русский текст на сайте добавлять и в `i18n-en.js` (иначе на EN останется по-русски). Документы на английском: `en/terms|refund|privacy|delivery/` (при правке русских документов править и их).
 - Папки вида `mobile-legends-almazy/`, `*-kyrgyzstan/`: SEO-страницы, **генерируются** `tools/gen_seo_pages.py` (после запуска откатить лишние изменения `sitemap.xml`: `git checkout sitemap.xml`). `guides/`, `delivery/`, `refund/`, `terms/`, `privacy/`, `reviews/`: статические страницы.
 - `img/`: картинки (`img/games/`, `img/packs/<игра>/*.webp`).
 

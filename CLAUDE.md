@@ -15,7 +15,7 @@
 - `img/`: картинки (`img/games/`, `img/packs/<игра>/*.webp`).
 
 ## Воркер (`worker/src/`)
-- `index.js`: все маршруты и админ-API. `catalog.js`: GAMES, CATALOGS (пакет сайта → оффер FazerCards), себестоимость из секретов `CATALOG_COSTS`…`CATALOG_COSTS6` (нет цены = ручная выдача), `FIN_START_MS`, `FIN_WHERE`, `USD_KGS=90`.
+- `index.js`: все маршруты и админ-API. `catalog.js`: GAMES, CATALOGS (пакет сайта → оффер FazerCards), себестоимость из секретов `CATALOG_COSTS`…`CATALOG_COSTS9` (нет цены = ручная выдача; читаются по порядку, поздний перекрывает ранний; какой регион в каком секрете, неизвестно, значения не видны; `CATALOG_COSTS9` = актуальная себестоимость Global с 4.12.2026, новые цены добавлять туда или в новый секрет с бо́льшим номером), `FIN_START_MS`, `FIN_WHERE`, `USD_KGS=90`.
 - `orders.js`: приём, выдача, возврат (статусы: delivered, cancelled, refunded, refund_due, balance = возврат на баланс сайта). `fazercards.js`: клиент поставщика. `finik.js`, `gopay.js`: оплата. `wallet.js` + `ledger.js` + `balance.js`: баланс клиента и пополнение (таблица wallet_topups).
 - `finance.js`: финансы, недельный план, налог. `report.js`: ежедневный отчёт. `ipacc.js`: учёт ИП (изолированный модуль). `market.js`, `deals.js`, `acomments.js`, `crypt.js`: продажа аккаунтов, постинг в канал.
 - `tgbot.js`, `tgapi.js`, `notify.js`: Telegram. `aichat.js`: ИИ-чат. `shop_data.js`: **автогенерация** `python3 tools/gen_bot_data.py` (цены берутся из index.html), руками не править.

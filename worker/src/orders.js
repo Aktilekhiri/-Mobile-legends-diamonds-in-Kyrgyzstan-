@@ -1,7 +1,7 @@
 // Заказы: приём с сайта, подтверждение оплаты админом, выдача через FazerCards, возврат.
 import { CATALOGS, GAMES, MAX_AUTO_COST_USD, USD_KGS, OFF_PKGS, MLBB_REGIONS, catEntry, starsPrice } from './catalog.js';
 import { fzCreateOrder, fzGetOrder, FZ_READY } from './fazercards.js';
-import { isPkgOff, markPkgOff } from './avail.js';
+import { isPkgOff, markPkgOff, getPromo } from './avail.js';
 // Наборы уровня Free Fire покупаются один раз и доступны не каждому игроку: «unavailable» по заказу значит «недоступно этому аккаунту», пак у всех не прячем
 const PER_PLAYER_PKG = pkg => /^level_up_package_/.test(String(pkg || ''));
 import { notify, notifyPhoto, defer } from './notify.js';
@@ -142,11 +142,13 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
     if (qty > 1 && (region === 'russia' || region === 'tgstars' || !cat0 || !cat0.offer || (game && (game.direct || game.type === 'gift_cards')) || /pass/i.test(pkg))) return { error: 'Для этого пакета количество изменить нельзя' };
   }
   const minPrice = cat0 && cat0.cost > 0 ? Math.floor(cat0.cost * USD_KGS) * qty : (COMPETITOR_PRICES[region + ':' + pkg] ? COMPETITOR_PRICES[region + ':' + pkg].price : 20) * qty;
-  if (!opts.promo && price < minPrice) return { error: 'Некорректная сумма заказа' };
+  const sup = opts.promo ? null : (await getPromo(env))[region + '|' + pkg];   // скидка акции вслед за поставщиком: [цена, себестоимость]
+  if (!opts.promo && !sup && price < minPrice) return { error: 'Некорректная сумма заказа' };
   // цена с сайта не ниже каталожной (shop_data.js, генерируется из index.html) минус 7%: запас на скидку выходных (−5%) и округление
   if (!opts.promo) {
     const refPack = ((SHOP.find(x => x.id === region) || { packs: [] }).packs.find(x => x.k === pkg)) || null;
-    if (refPack && refPack.p > 0 && price < Math.floor(refPack.p * 0.93) * qty) return { error: 'Цена изменилась, обновите страницу' };
+    const ref = sup ? sup[0] : refPack && refPack.p;
+    if (ref > 0 && price < Math.floor(ref * 0.93) * qty) return { error: 'Цена изменилась, обновите страницу' };
   }
 
   // защита от спама: не более 8 заказов с одного IP за час

@@ -27,7 +27,7 @@ import { startGopayOrder, gopayWebhook, cleanupGopay, gopayReady, gopayPublic } 
 import { redeemPromo } from './promo.js';
 import { aiChat, aiReady } from './aichat.js';
 import { SHOP } from './shop_data.js';
-import { syncAvailability, offKeys, adminAvailability, adminForceOn } from './avail.js';
+import { syncAvailability, offKeys, adminAvailability, adminForceOn, getPromo } from './avail.js';
 import { postComment, listComments, adminListComments, adminSetComment, deleteAccountComments } from './acomments.js';
 import { hasReview, submitReview, listPublicReviews, adminListReviews, adminSetReview, reactToReview, adminReplyReview, reviewBonusInfo } from './reviews.js';
 import { createOrder, saveReceipt, notifyWithoutReceipt, getReceipt, getOrderPublic, listOrders, countActionable, confirmOrder, refreshOrder, markRefunded, refundToBalance, selfOrder, selfOrders, markManualDone, cancelOrder, blacklistOrder, listBlacklist, addBlacklist, removeBlacklist, pollProcessing, handleWebhook, listRecentDeliveries, requestRefund } from './orders.js';
@@ -266,7 +266,7 @@ export default {
       }
       // ИИ-чат: приём заказа в диалоге (история приходит с клиента, цены и оплата считаются на сервере)
       if (path === '/api/chat/status' && m === 'GET') return json(req, { enabled: aiReady(env), ai: aiReady(env), pay: gopayPublic(env) ? 'gopay' : (finikReady(env) ? 'finik' : '') }, 200, { 'Cache-Control': 'public, max-age=60' });
-      if (path === '/api/availability' && m === 'GET') return json(req, { off: await offKeys(env) }, 200, { 'Cache-Control': 'public, max-age=60' });
+      if (path === '/api/availability' && m === 'GET') return json(req, { off: await offKeys(env), promo: Object.fromEntries(Object.entries(await getPromo(env)).map(([k, v]) => [k, v[0]])) }, 200, { 'Cache-Control': 'public, max-age=60' });
       if (path === '/api/chat/catalog' && m === 'GET') { const off = new Set(await offKeys(env)); return json(req, { shop: SHOP.map(g => ({ ...g, packs: g.packs.filter(p => !off.has(g.id + ':' + p.k)) })) }, 200, { 'Cache-Control': 'public, max-age=60' }); }
       if (path === '/api/chat' && m === 'POST') {
         const b = await req.json().catch(() => ({}));

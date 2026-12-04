@@ -2040,10 +2040,16 @@ const SALE = { pct: 5, rules: {
   pubg: p => ['60_uc', '325_uc'].includes(p.key)
 } };
 function isWeekendSale() { const d = new Date(Date.now() + 6 * 3600 * 1000).getUTCDay(); return d === 0 || d === 4 || d === 6; }
+// PROMO: скидки акции вслед за FazerCards ({ 'region|пак': цена }), приходят с /api/availability; важнее скидки дня (не суммируются)
+let PROMO = {};
 function applySale(list, regionKey) {
-  const rule = SALE.rules[regionKey];
-  if (!rule || !isWeekendSale()) return list;
-  return list.map(p => rule(p) && !p.out ? { ...p, oldPrice: p.price, price: Math.round(p.price * (100 - SALE.pct) / 100), sale: SALE.pct } : p);
+  const rule = SALE.rules[regionKey], day = !!rule && isWeekendSale();
+  return list.map(p => {
+    if (p.out) return p;
+    const sp = PROMO[regionKey + '|' + packKey(p)];
+    if (sp > 0 && sp < p.price) return { ...p, oldPrice: p.price, price: sp, sale: Math.round((1 - sp / p.price) * 100) };
+    return day && rule(p) ? { ...p, oldPrice: p.price, price: Math.round(p.price * (100 - SALE.pct) / 100), sale: SALE.pct } : p;
+  });
 }
 function buildPackages(regionKey) { return applySale(buildPackages0(regionKey), regionKey); }
 function buildPackages0(regionKey) {
@@ -3956,11 +3962,12 @@ function loadAvailability() {
     if (!window.DK_API) return;
     fetch(API_BASE() + '/api/availability').then(r => r.ok ? r.json() : null).then(d => {
       if (!d || !Array.isArray(d.off)) return;
-      const next = new Set(d.off);
-      if (next.size === OFF_DYN.size && [...next].every(k => OFF_DYN.has(k))) return;
-      OFF_DYN = next;
+      const next = new Set(d.off), promo = d.promo && typeof d.promo === 'object' ? d.promo : {};
+      if (next.size === OFF_DYN.size && [...next].every(k => OFF_DYN.has(k)) && JSON.stringify(promo) === JSON.stringify(PROMO)) return;
+      OFF_DYN = next; PROMO = promo;
       packages = buildPackages(currentRegion);
       if (selectedPkg && !packages.some(p => p.id === selectedPkg.id)) { selectedPkg = null; document.getElementById('selectedInfo').style.display = 'none'; showDataStep(false); }
+      else if (selectedPkg) { const id = selectedPkg.id; selectedPkg = null; selectPackage(id); }   // цена могла смениться (акция)
       renderPackages(); updateBuyBtn();
     }).catch(() => {});
   } catch (e) { /* без списка показываем всё, сервер всё равно отклонит недоступный пак */ }

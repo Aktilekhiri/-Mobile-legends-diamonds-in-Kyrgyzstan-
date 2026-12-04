@@ -17,6 +17,15 @@ import { ownerForTg, balanceOf, history as walletHistory } from './ledger.js';
 import { aiChat, aiReady } from './aichat.js';
 import { checkPromo, redeemPromo, normCode } from './promo.js';
 import { chatLang, noteChatLang, setChatLang } from './i18n.js';
+import { getPromo, promoNow } from './avail.js';
+// игра из каталога с ценами акции (если на пак действует скидка вслед за FazerCards)
+function shopFind(fn) {
+  const g = SHOP.find(fn), pm = promoNow();
+  if (!g) return g;
+  let ch = false;
+  const packs = g.packs.map(p => { const e = pm[g.id + '|' + p.k]; if (e && e[0] < p.p) { ch = true; return { ...p, p: e[0], was: p.p }; } return p; });
+  return ch ? { ...g, packs } : g;
+}
 
 const PAGE = 8;
 const ST_LABEL = { new: 'Ждёт проверки оплаты', manual: 'Ждёт выдачи', processing: 'Зачисляется', delivered: 'Выдан ✅', refund_due: 'Возврат', refunded: 'Деньги возвращены', cancelled: 'Отменён' };
@@ -66,9 +75,9 @@ async function showGames(env, chat, msgId) {
 }
 
 async function showPacks(env, chat, msgId, gid, page) {
-  const g = SHOP.find(x => x.id === gid); if (!g) return showGames(env, chat, msgId);
+  const g = shopFind(x => x.id === gid); if (!g) return showGames(env, chat, msgId);
   const from = page * PAGE, list = g.packs.slice(from, from + PAGE);
-  const rows = list.map((p, i) => [btn(`${p.first ? '⚠️ ' : ''}${p.l} · ${money(p.p)} сом`, `p:${gid}:${from + i}`)]);
+  const rows = list.map((p, i) => [btn(`${p.was ? '🔥 ' : ''}${p.first ? '⚠️ ' : ''}${p.l} · ${money(p.p)} сом`, `p:${gid}:${from + i}`)]);
   const nav = []; if (page > 0) nav.push(btn('‹ Назад', `pg:${gid}:${page - 1}`)); if (from + PAGE < g.packs.length) nav.push(btn('Ещё ›', `pg:${gid}:${page + 1}`));
   if (nav.length) rows.push(nav);
   rows.push([btn('« Игры', 'games')]);
@@ -76,7 +85,7 @@ async function showPacks(env, chat, msgId, gid, page) {
 }
 
 async function askId(env, chat, msgId, st) {
-  const g = SHOP.find(x => x.id === st.g), p = g.packs[st.i];
+  const g = shopFind(x => x.id === st.g), p = g.packs[st.i];
   st.step = 'id'; await setSt(env, chat, st);
   await show(env, chat, msgId, `<b>${esc(g.name)}</b>: ${esc(p.l)} · ${money(p.p)} сом\n\n${esc(g.hint || 'Введите ID игрока')}\n\n${g.user ? 'Отправьте ваш Telegram <b>@username</b> (Настройки → Имя пользователя):' : g.mlbb ? 'Отправьте <b>ID и Zone ID</b> одним сообщением через пробел, например: <code>123456789 1234</code>' : 'Отправьте ID игрока (только цифры):'}`, kb([CANCEL]));
 }
@@ -85,7 +94,7 @@ function validId(g, s) { const d = String(s).replace(/\D/g, ''); return g.mlbb ?
 function validZone(s) { const d = String(s).replace(/\D/g, ''); return d.length >= 3 && d.length <= 5 ? d : ''; }
 
 async function showSummary(env, chat, msgId, st) {
-  const g = SHOP.find(x => x.id === st.g), p = g.packs[st.i];
+  const g = shopFind(x => x.id === st.g), p = g.packs[st.i];
   st.step = 'confirm'; await setSt(env, chat, st);
   const srv = st.srv ? (g.servers ? ((g.servers.find(x => x.v === st.srv) || {}).l || st.srv) : st.srv) : '';
   let t = `<b>Проверьте заказ</b>\n\nИгра: ${esc(g.name)}\nПакет: ${esc(p.l)}\n` + (g.none ? '' : `${g.user ? 'Username' : 'ID'}: <code>${esc(g.user ? '@' + st.pid : st.pid)}</code>\n`) + (srv ? `Сервер: ${esc(srv)}\n` : '') + `Сумма: <b>${money(p.p)} сом</b>`;
@@ -96,7 +105,7 @@ async function showSummary(env, chat, msgId, st) {
 async function showMethods(env, chat, msgId, st) {
   st.step = 'method'; await setSt(env, chat, st);
   if (!fastReady(env)) { await show(env, chat, msgId, `<b>Оплата временно недоступна</b>\nПопробуйте позже или напишите нам в WhatsApp ${WA}.`, kb([CANCEL])); return; }
-  const g = SHOP.find(x => x.id === st.g), p = g && g.packs[st.i];
+  const g = shopFind(x => x.id === st.g), p = g && g.packs[st.i];
   const bal = p ? await balanceOf(env, await ownerForTg(env, chat)) : 0;
   const rows = [[btn('⚡ Оплатить по QR', 'mf')]];
   if (p && bal >= p.p) rows.push([btn(`💰 Оплатить балансом (${money(bal)} сом)`, 'mw')]);
@@ -105,7 +114,7 @@ async function showMethods(env, chat, msgId, st) {
 
 // оплата заказа с баланса
 async function payWalletBot(env, cq, st) {
-  const chat = cq.message.chat.id, g = SHOP.find(x => x.id === st.g), p = g && g.packs[st.i];
+  const chat = cq.message.chat.id, g = shopFind(x => x.id === st.g), p = g && g.packs[st.i];
   if (!g || !p) { await send(env, chat, 'Сессия устарела. Начните заново.', { reply_markup: MENU }); return; }
   const recent = await env.DB.prepare('SELECT COUNT(*) AS c FROM orders WHERE tg_chat = ? AND created_at > ?').bind(chat, Date.now() - 3600000).first();
   if (recent && recent.c >= 5) { await send(env, chat, 'Слишком много заказов за час. Попробуйте позже или напишите в WhatsApp ' + WA + '.'); return; }
@@ -135,7 +144,7 @@ async function topupBot(env, chat, from, amount) {
 }
 
 async function payFinikBot(env, cq, st) {
-  const chat = cq.message.chat.id, g = SHOP.find(x => x.id === st.g), p = g && g.packs[st.i];
+  const chat = cq.message.chat.id, g = shopFind(x => x.id === st.g), p = g && g.packs[st.i];
   if (!g || !p) { await send(env, chat, 'Сессия устарела. Начните заново.', { reply_markup: MENU }); return; }
   const recent = await env.DB.prepare('SELECT COUNT(*) AS c FROM orders WHERE tg_chat = ? AND created_at > ?').bind(chat, Date.now() - 3600000).first();
   if (recent && recent.c >= 5) { await send(env, chat, 'Слишком много заказов за час. Попробуйте позже или напишите в WhatsApp ' + WA + '.'); return; }
@@ -162,7 +171,7 @@ async function showHelp(env, chat, msgId) {
 
 // ---------- чек: создаём заказ и отправляем админу ----------
 async function finishReceipt(env, chat, from, msg, st) {
-  const g = SHOP.find(x => x.id === st.g), p = g && g.packs[st.i];
+  const g = shopFind(x => x.id === st.g), p = g && g.packs[st.i];
   if (!g || !p) { await send(env, chat, 'Сессия устарела. Начните заново.', { reply_markup: MENU }); return; }
   // выбираем файл: фото (самое большое до 1.4 МБ) или картинка-документ
   let fileId = '', size = 0;
@@ -408,7 +417,7 @@ async function onCallback(env, cq) {
   if ((x = d.match(/^g:(\w+)$/))) return showPacks(env, chat, mid, x[1], 0);
   if ((x = d.match(/^pg:(\w+):(\d+)$/))) return showPacks(env, chat, mid, x[1], Number(x[2]));
   if ((x = d.match(/^p:(\w+):(\d+)$/))) {
-    const g = SHOP.find(q => q.id === x[1]); if (!g || !g.packs[Number(x[2])]) return showGames(env, chat, mid);
+    const g = shopFind(q => q.id === x[1]); if (!g || !g.packs[Number(x[2])]) return showGames(env, chat, mid);
     st = { g: g.id, i: Number(x[2]) };
     if (g.none) { st.pid = ''; return showSummary(env, chat, mid, st); }
     return askId(env, chat, mid, st);
@@ -430,7 +439,7 @@ async function onMessage(env, msg) {
   if (/^\/(start|menu)/i.test(text)) { await setSt(env, chat, {}); return send(env, chat, welcome(), { reply_markup: MENU }); }
   if (/^\/orders/i.test(text)) return showOrders(env, chat, 0);
   if (/^\/help/i.test(text)) return showHelp(env, chat, 0);
-  const st = await getSt(env, chat); const g = st.g && SHOP.find(x => x.id === st.g);
+  const st = await getSt(env, chat); const g = st.g && shopFind(x => x.id === st.g);
   if (SELL_STEPS.includes(st.step)) return onSellMessage(env, chat, msg, st);
   if (st.step === 'pc' && text) {
     const c = await checkPromo(env, 'tg:' + chat, text);
@@ -495,6 +504,7 @@ async function onMessage(env, msg) {
 export async function handleTgUpdate(env, u) {
   try {
     await ensureTg(env);
+    try { await getPromo(env); } catch (e) {}
     { const m = u.message || (u.callback_query && u.callback_query.message), from = (u.message || u.callback_query || {}).from;   // язык клиента по настройкам Telegram (один раз)
       if (m && m.chat && m.chat.type === 'private' && from) await noteChatLang(env, m.chat.id, from.language_code); }
     if (u.callback_query) await onCallback(env, u.callback_query);

@@ -11,7 +11,12 @@ const GLITCH_SHARE = 0.4;            // если пропало больше 40%
 const FORCE_MS = 24 * 3600 * 1000;
 const PRIORITY = ['global', 'russia', 'freefire', 'roblox', 'tgstars'];
 const COST_DRIFT = 0.03;             // цена у FazerCards отличается от себестоимости в секрете больше чем на 3% — сообщаем
-const PER_RUN = 8;                   // остальные категории проверяем по кругу, чтобы не упереться в лимит запросов Workers
+const PER_RUN = 8;
+// Временная акция «вслед за поставщиком» до 7 декабря 00:00 (Бишкек): если FazerCards снизил цену пака больше чем на 3%
+// (от себестоимости на момент начала акции, meta promo_base), на сайте и в боте цена по формуле от новой себестоимости.
+// Поставщик вернул цену — скидка снимается сама. После SUP_SALE_UNTIL акции нет. Состояние: meta promo { 'region|пак': [цена, себестоимость $] }.
+export const SUP_SALE_UNTIL = Date.UTC(2026, 11, 6, 18);
+const price5 = c => Math.ceil(Math.max(c * USD_KGS * 1.15, (c * USD_KGS + 15) / 0.98) / 5) * 5;                   // остальные категории проверяем по кругу, чтобы не упереться в лимит запросов Workers
 let ready = false;
 
 async function getMeta(env, k) {
@@ -23,6 +28,15 @@ async function setMeta(env, k, v) {
   await env.DB.prepare('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, String(v)).run();
 }
 async function getJson(env, k) { try { const v = JSON.parse((await getMeta(env, k)) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } }
+
+let promoCache = null, promoAt = 0;
+// активные скидки акции (кэш 60 с); после окончания акции пусто
+export async function getPromo(env) {
+  if (Date.now() >= SUP_SALE_UNTIL) return {};
+  if (!promoCache || Date.now() - promoAt > 60000) { promoCache = await getJson(env, 'promo'); promoAt = Date.now(); }
+  return promoCache;
+}
+export function promoNow() { return Date.now() < SUP_SALE_UNTIL && promoCache ? promoCache : {}; }
 
 export async function getOffMap(env) { try { return await getJson(env, 'avail_off'); } catch (e) { return {}; } }
 export async function offKeys(env) { return [...OFF_PKGS, ...Object.keys(await getOffMap(env))]; }
@@ -73,6 +87,7 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
   const off = await getJson(env, 'avail_off'), miss = await getJson(env, 'avail_miss'), forced = await getJson(env, 'avail_forced');
   const msgs = [];
   const warned = await getJson(env, 'cost_warn'), drift = [];
+  const sale = now < SUP_SALE_UNTIL, promo = sale ? await getJson(env, 'promo') : {}, base = sale ? await getJson(env, 'promo_base') : {}, promoMsgs = [];
   for (const c of pick) {
     let res;
     const known = Number.isInteger(tpls[c.type]) ? tpls[c.type] : -1;
@@ -101,6 +116,12 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
       const live = Math.round(p.offers.reduce((a, o) => a + res.prices.get(o), 0) * 10000) / 10000;
       const r = live / p.cost;
       if (r < 0.5 || r > 2) continue; // неправдоподобно: скорее сбой чтения
+      if (sale && p.kgs > 0) {   // акция: скидка, если поставщик подешевел от себестоимости на начало акции
+        if (base[p.ck] == null) base[p.ck] = p.cost;
+        const np = price5(live), on = live < base[p.ck] * (1 - COST_DRIFT) && np <= p.kgs * 0.95;
+        if (on) { if (!promo[p.ck]) promoMsgs.push(`🔥 ${p.key}: ${p.kgs} → ${np} сом (−${Math.round((1 - np / p.kgs) * 100)}%)`); promo[p.ck] = [np, live]; }
+        else if (promo[p.ck]) { delete promo[p.ck]; promoMsgs.push(`↩️ ${p.key}: скидка снята, FazerCards вернул цену ($${live}), снова ${p.kgs} сом`); }
+      }
       if (Math.abs(r - 1) <= COST_DRIFT) { if (warned[p.ck]) delete warned[p.ck]; continue; }
       const d = { key: p.key, ck: p.ck, was: p.cost, live, kgs: p.kgs };
       report.drift.push(d);
@@ -110,6 +131,8 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
   for (const k of Object.keys(forced)) if (now - forced[k] > FORCE_MS) delete forced[k];
   await setMeta(env, 'avail_off', JSON.stringify(off)); await setMeta(env, 'avail_miss', JSON.stringify(miss)); await setMeta(env, 'avail_forced', JSON.stringify(forced));
   await setMeta(env, 'cost_warn', JSON.stringify(warned));
+  if (sale) { await setMeta(env, 'promo', JSON.stringify(promo)); await setMeta(env, 'promo_base', JSON.stringify(base)); promoCache = promo; promoAt = Date.now(); }
+  if (promoMsgs.length && !force) await notify(env, ('Акция вслед за FazerCards (до 7 декабря):\n' + promoMsgs.join('\n')).slice(0, 3500));
   if (msgs.length) await notify(env, msgs.join('\n').slice(0, 3500));
   if (drift.length) await notifyDrift(env, drift);
   if (report.glitch.length && !force) {

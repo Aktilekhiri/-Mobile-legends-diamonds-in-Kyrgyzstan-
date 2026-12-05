@@ -13,7 +13,7 @@ const PRIORITY = ['global', 'russia', 'freefire', 'roblox', 'tgstars'];
 const COST_DRIFT = 0.03;             // цена у FazerCards отличается от себестоимости в секрете больше чем на 3% — сообщаем
 const PER_RUN = 8;
 // Временная акция «вслед за поставщиком» до 7 декабря 00:00 (Бишкек): если FazerCards снизил цену пака больше чем на 3%
-// (от себестоимости на момент начала акции, meta promo_base), на сайте и в боте цена по формуле от новой себестоимости.
+// (от себестоимости на момент начала акции, meta promo_base), на сайте и в боте цена ниже на тот же процент (не ниже формулы).
 // Поставщик вернул цену — скидка снимается сама. После SUP_SALE_UNTIL акции нет. Состояние: meta promo { 'region|пак': [цена, себестоимость $] }.
 export const SUP_SALE_UNTIL = Date.UTC(2026, 11, 6, 18);
 const price5 = c => Math.ceil(Math.max(c * USD_KGS * 1.15, (c * USD_KGS + 15) / 0.98) / 5) * 5;                   // остальные категории проверяем по кругу, чтобы не упереться в лимит запросов Workers
@@ -118,8 +118,9 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
       if (r < 0.5 || r > 2) continue; // неправдоподобно: скорее сбой чтения
       if (sale && p.kgs > 0) {   // акция: скидка, если поставщик подешевел от себестоимости на начало акции
         if (base[p.ck] == null) base[p.ck] = p.cost;
-        const np = price5(live), on = live < base[p.ck] * (1 - COST_DRIFT) && np <= p.kgs * 0.95;
-        if (on) { if (!promo[p.ck]) promoMsgs.push(`🔥 ${p.key}: ${p.kgs} → ${np} сом (−${Math.round((1 - np / p.kgs) * 100)}%)`); promo[p.ck] = [np, live]; }
+        // скидка на тот же процент, на который подешевел поставщик (кратно 5 вниз), но не ниже формулы
+        const np = Math.max(price5(live), Math.floor(p.kgs * live / base[p.ck] / 5) * 5), on = live < base[p.ck] * (1 - COST_DRIFT) && np < p.kgs;
+        if (on) { if (!promo[p.ck] || promo[p.ck][0] !== np) promoMsgs.push(`🔥 ${p.key}: ${p.kgs} → ${np} сом (−${Math.round((1 - np / p.kgs) * 100)}%)`); promo[p.ck] = [np, live]; }
         else if (promo[p.ck]) { delete promo[p.ck]; promoMsgs.push(`↩️ ${p.key}: скидка снята, FazerCards вернул цену ($${live}), снова ${p.kgs} сом`); }
       }
       if (Math.abs(r - 1) <= COST_DRIFT) { if (warned[p.ck]) delete warned[p.ck]; continue; }

@@ -230,6 +230,12 @@ export async function listOrders(env, status) {
     ? env.DB.prepare('SELECT * FROM orders WHERE status = ? ORDER BY created_at DESC LIMIT 200').bind(status)
     : env.DB.prepare('SELECT * FROM orders ORDER BY created_at DESC LIMIT 200');
   const { results } = await q.all();
+  // старые заказы, требующие действия (возврат и т.п.), не должны выпадать из списка за пределы 200 последних: иначе значок есть, а в списке пусто
+  if (!status || status === 'all' || status === 'refund_due' || status === 'manual' || status === 'new') {
+    const ids = new Set(results.map(o => o.id));
+    const { results: old } = await env.DB.prepare("SELECT * FROM orders WHERE status IN ('new','refund_due','manual') AND NOT (status = 'new' AND method = 'Finik') ORDER BY created_at DESC LIMIT 50").all();
+    for (const o of old) if (!ids.has(o.id) && (!status || status === 'all' || o.status === status)) results.push(o);
+  }
   return results.map(({ ip, ...o }) => o);
 }
 

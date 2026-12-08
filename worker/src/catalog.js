@@ -502,6 +502,8 @@ export const GAMES = {
     '20_usd': { offer: '20_usd' },
     '25_usd': { offer: '25_usd' },
     '50_usd': { offer: '50_usd' },
+    '45_usd': { offer: '45_usd' },
+    '90_usd': { offer: '90_usd' },
     '100_usd': { offer: '100_usd' },
   } },
   apple_tr: { category: 'app_store_itunes_tr', serverField: null, servers: null, type: 'gift_cards', kind: 'none', catalog: {

@@ -161,7 +161,7 @@ export async function adminAvailability(env) {
   return { off: Object.entries(off).map(([key, v]) => ({ key, since: v.since, reason: v.reason })), static: OFF_PKGS };
 }
 
-// Сообщение о новой себестоимости: что изменилось, какая теперь прибыль и готовое значение секрета CATALOG_COSTS9
+// Сообщение о новой себестоимости: что изменилось, какая теперь прибыль и готовое значение секрета CATALOG_COSTS10 (только изменённые ключи, перекрывает прежние секреты)
 async function notifyDrift(env, drift) {
   const profit = (kgs, usd) => Math.round(kgs - usd * USD_KGS - kgs * 0.02); // минус комиссия Finik 2%
   const lines = drift.map(d => {
@@ -169,10 +169,10 @@ async function notifyDrift(env, drift) {
     return `${now < 0 ? '⚠️ В МИНУС ' : ''}${d.key}: было $${d.was}, стало $${d.live} (${pct > 0 ? '+' : ''}${pct}%), прибыль ${profit(d.kgs, d.was)} → ${now} сом`;
   });
   await notify(env, ('💲 FazerCards изменил цены, себестоимость в секрете устарела:\n' + lines.join('\n')).slice(0, 3500));
-  let cur = {}; try { cur = JSON.parse(env.CATALOG_COSTS9 || '{}') || {}; } catch (e) {}
+  let cur = {}; try { cur = JSON.parse(env.CATALOG_COSTS10 || '{}') || {}; } catch (e) {}
   for (const d of drift) cur[d.ck] = d.live;
   const val = JSON.stringify(cur);
-  const head = 'Замените значение секрета CATALOG_COSTS9 целиком на строку ниже (там уже есть прежние ключи). Нажмите на строку, чтобы скопировать:\n\n';
+  const head = 'Секрет CATALOG_COSTS10 (создайте, если нет; остальные секреты не трогать): замените значение целиком на строку ниже (там уже есть прежние ключи из этого секрета). Нажмите на строку, чтобы скопировать:\n\n';
   if (head.length + val.length <= 3900) await notify(env, head + val, null, { entities: [{ type: 'code', offset: head.length, length: val.length }] });   // моноширинный блок: в Telegram копируется нажатием
   else await notify(env, head + val.slice(0, 3000) + '\n\n⚠️ Строка слишком длинная для одного сообщения, попросите Claude разделить секрет.');
 }

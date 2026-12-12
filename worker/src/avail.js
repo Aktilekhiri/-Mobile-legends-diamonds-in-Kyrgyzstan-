@@ -1,7 +1,7 @@
 // Автопроверка наличия паков у FazerCards. Раз в 15 минут (из cron) сверяем каталог поставщика с нашим.
 // Пак, которого нет у поставщика два раза подряд, скрывается на сайте и перестаёт приниматься в заказ; вернулся — включается сам.
 // Состояние хранится в таблице meta: avail_off (отключённые), avail_miss (счётчики пропаж), avail_forced (ручное «вернуть», 24 ч), avail_tpl (рабочий путь API), avail_cur (курсор).
-import { CATALOGS, OFF_PKGS, USD_KGS } from './catalog.js';
+import { CATALOGS, OFF_PKGS, USD_KGS, saveCosts } from './catalog.js';
 import { SHOP } from './shop_data.js';
 import { fzCategoryOf, fzTypeOf, fzListOffers } from './fazercards.js';
 import { notify } from './notify.js';
@@ -131,6 +131,10 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
   }
   for (const k of Object.keys(forced)) if (now - forced[k] > FORCE_MS) delete forced[k];
   await setMeta(env, 'avail_off', JSON.stringify(off)); await setMeta(env, 'avail_miss', JSON.stringify(miss)); await setMeta(env, 'avail_forced', JSON.stringify(forced));
+  if (drift.length) {   // себестоимость обновляем сами: пишем в D1 (meta costs_db), секреты вручную больше не нужны
+    try { const ch = {}; for (const d of drift) ch[d.ck] = d.live; await saveCosts(env, ch); }
+    catch (e) { for (const d of drift) delete warned[d.ck]; drift.length = 0; await notify(env, '⚠️ Не удалось записать новую себестоимость в базу: ' + String(e.message || e).slice(0, 300) + '. Повторю при следующей проверке.'); }
+  }
   await setMeta(env, 'cost_warn', JSON.stringify(warned));
   if (sale) { await setMeta(env, 'promo', JSON.stringify(promo)); await setMeta(env, 'promo_base', JSON.stringify(base)); promoCache = promo; promoAt = Date.now(); }
   if (promoMsgs.length && !force) await notify(env, ('Акция вслед за FazerCards (до 7 декабря):\n' + promoMsgs.join('\n')).slice(0, 3500));
@@ -161,18 +165,12 @@ export async function adminAvailability(env) {
   return { off: Object.entries(off).map(([key, v]) => ({ key, since: v.since, reason: v.reason })), static: OFF_PKGS };
 }
 
-// Сообщение о новой себестоимости: что изменилось, какая теперь прибыль и готовое значение секрета CATALOG_COSTS10 (только изменённые ключи, перекрывает прежние секреты)
+// Сообщение о новой себестоимости: что изменилось и какая теперь прибыль (значение уже записано в D1, вручную ничего вставлять не нужно)
 async function notifyDrift(env, drift) {
   const profit = (kgs, usd) => Math.round(kgs - usd * USD_KGS - kgs * 0.02); // минус комиссия Finik 2%
   const lines = drift.map(d => {
     const pct = Math.round((d.live / d.was - 1) * 100), now = profit(d.kgs, d.live);
     return `${now < 0 ? '⚠️ В МИНУС ' : ''}${d.key}: было $${d.was}, стало $${d.live} (${pct > 0 ? '+' : ''}${pct}%), прибыль ${profit(d.kgs, d.was)} → ${now} сом`;
   });
-  await notify(env, ('💲 FazerCards изменил цены, себестоимость в секрете устарела:\n' + lines.join('\n')).slice(0, 3500));
-  let cur = {}; try { cur = JSON.parse(env.CATALOG_COSTS10 || '{}') || {}; } catch (e) {}
-  for (const d of drift) cur[d.ck] = d.live;
-  const val = JSON.stringify(cur);
-  const head = 'Секрет CATALOG_COSTS10 (создайте, если нет; остальные секреты не трогать): замените значение целиком на строку ниже (там уже есть прежние ключи из этого секрета). Нажмите на строку, чтобы скопировать:\n\n';
-  if (head.length + val.length <= 3900) await notify(env, head + val, null, { entities: [{ type: 'code', offset: head.length, length: val.length }] });   // моноширинный блок: в Telegram копируется нажатием
-  else await notify(env, head + val.slice(0, 3000) + '\n\n⚠️ Строка слишком длинная для одного сообщения, попросите Claude разделить секрет.');
+  await notify(env, ('💲 FazerCards изменил цены. Себестоимость обновлена автоматически (цены на сайте не менялись):\n' + lines.join('\n')).slice(0, 3500));
 }

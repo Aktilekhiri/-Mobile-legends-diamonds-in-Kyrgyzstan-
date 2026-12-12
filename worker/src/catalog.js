@@ -1,5 +1,5 @@
 // Соответствие пакетов сайта и офферов FazerCards (регион Global).
-// Себестоимость (cost, USD) в репозитории НЕ хранится: она берётся из секрета CATALOG_COSTS (JSON, см. loadCosts ниже).
+// Себестоимость (cost, USD) в репозитории НЕ хранится: она берётся из D1 (meta costs_db) и секретов CATALOG_COSTS* (см. loadCosts/refreshCosts ниже).
 // Нет cost у пакета = выдача вручную.
 export const GLOBAL_CATALOG = {
   '13+1':   { offer: '14_diamonds' },
@@ -656,26 +656,61 @@ export const OFF_PKGS = [];
 // Все регионы Mobile Legends (ключ региона = ключ каталога); категории FazerCards — в fazercards.js
 export const MLBB_REGIONS = ['global', 'russia', 'indonesia', 'turkey', 'malaysia', 'philippines', 'singapore', 'brazil', 'usa'];
 
-// Подмешивает себестоимость из секрета CATALOG_COSTS: {"<регион или игра>|<ключ пакета>": USD}.
-// Без секрета cost не задан и все заказы уходят на ручную выдачу (безопасный режим).
-let _costsLoaded = false;
-export function loadCosts(env) {
-  if (_costsLoaded) return;
-  let m = {};
-  // секрет не больше 5 КБ: себестоимость лежит в нескольких секретах CATALOG_COSTS, CATALOG_COSTS2, ...
-  // читаются по порядку, поздний перекрывает ранний: CATALOG_COSTS9 = актуальная себестоимость Global (4.12.2026); CATALOG_COSTS10 = только свежие изменения (бот даёт короткую строку)
-  for (const nm of ['CATALOG_COSTS', 'CATALOG_COSTS2', 'CATALOG_COSTS3', 'CATALOG_COSTS4', 'CATALOG_COSTS5', 'CATALOG_COSTS6', 'CATALOG_COSTS7', 'CATALOG_COSTS8', 'CATALOG_COSTS9', 'CATALOG_COSTS10']) {
+// Себестоимость: основной источник = таблица meta в D1 (ключ costs_db, JSON {"<регион или игра>|<ключ пакета>": USD}).
+// Автопроверка (avail.js) сама обновляет её, когда FazerCards меняет цену больше чем на 3%. Секреты CATALOG_COSTS...10 остались как стартовые/запасные значения.
+// Без цены пак уходит на ручную выдачу (безопасный режим).
+const COST_SECRETS = ['CATALOG_COSTS', 'CATALOG_COSTS2', 'CATALOG_COSTS3', 'CATALOG_COSTS4', 'CATALOG_COSTS5', 'CATALOG_COSTS6', 'CATALOG_COSTS7', 'CATALOG_COSTS8', 'CATALOG_COSTS9', 'CATALOG_COSTS10'];
+function secretCosts(env) {
+  // секрет не больше 5 КБ: читаются по порядку, поздний перекрывает ранний
+  const m = {};
+  for (const nm of COST_SECRETS) {
     try { Object.assign(m, JSON.parse((env && env[nm]) || '{}') || {}); } catch (e) {}
   }
+  return m;
+}
+function applyCosts(m) {
   for (const k of Object.keys(m)) {
     const i = k.indexOf('|'), group = k.slice(0, i), key = k.slice(i + 1);
     const cat = CATALOGS[group] || (GAMES[group] && GAMES[group].catalog);
-    if (cat && cat[key]) cat[key].cost = Number(m[k]);
+    if (cat && cat[key] && Number.isFinite(Number(m[k]))) cat[key].cost = Number(m[k]);
   }
   // Карты PUBG-кодом (pubgcode): себестоимость берём у такого же пакета PUBG (карта на 0.5-2% дешевле, запас в нашу пользу)
   if (GAMES.pubgcode && GAMES.pubg) for (const k of Object.keys(GAMES.pubgcode.catalog)) {
     const src = GAMES.pubg.catalog[k], dst = GAMES.pubgcode.catalog[k];
-    if (src && src.cost > 0 && !(dst.cost > 0)) dst.cost = src.cost;
+    if (src && src.cost > 0 && (dst._derived || !(dst.cost > 0))) { dst.cost = src.cost; dst._derived = true; }
   }
+}
+let _costsLoaded = false;
+export function loadCosts(env) {
+  if (_costsLoaded) return;
+  const m = secretCosts(env);
+  applyCosts(m);
   _costsLoaded = Object.keys(m).length > 0;
+}
+
+// Значения из D1 перекрывают секреты. Кэш 60 с на изолят. При первом запуске (ключа ещё нет) секреты один раз копируются в D1.
+let _dbAt = 0;
+async function costsRow(env) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)').run();
+  return env.DB.prepare("SELECT v FROM meta WHERE k = 'costs_db'").first();
+}
+export async function refreshCosts(env) {
+  if (!env || !env.DB || Date.now() - _dbAt < 60000) return;
+  _dbAt = Date.now();
+  try {
+    let row = await costsRow(env);
+    if (!row) {
+      await env.DB.prepare("INSERT INTO meta (k, v) VALUES ('costs_db', ?) ON CONFLICT(k) DO NOTHING").bind(JSON.stringify(secretCosts(env))).run();
+      row = await costsRow(env);
+    }
+    if (row) applyCosts(JSON.parse(row.v || '{}') || {});
+  } catch (e) { _dbAt = 0; }
+}
+// Записывает новые значения себестоимости в D1 и сразу применяет их в памяти. changes: {"<регион>|<пак>": USD}
+export async function saveCosts(env, changes) {
+  const row = await costsRow(env);
+  let cur = {}; try { cur = row ? JSON.parse(row.v || '{}') || {} : secretCosts(env); } catch (e) { cur = secretCosts(env); }
+  Object.assign(cur, changes);
+  await env.DB.prepare("INSERT INTO meta (k, v) VALUES ('costs_db', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(cur)).run();
+  applyCosts(changes);
 }

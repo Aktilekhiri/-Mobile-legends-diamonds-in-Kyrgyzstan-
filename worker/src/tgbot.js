@@ -232,19 +232,24 @@ async function adminAction(env, cq, act, id, token) {
 
 // ---------- админка в телефоне: команды владельца в боте заказов ----------
 const ST_RU = { new: '🆕 новый', processing: '⏳ выдаётся', delivered: '✅ выдан', manual: '✋ вручную', cancelled: '❌ отказ', refunded: '↩️ возврат', refund_due: '🏦 вернуть деньги', balance: '↩️ на баланс' };
+const mb = (t, a) => ({ text: t, callback_data: 'm:' + a });
+const BACK = { inline_keyboard: [[mb('‹ Меню', 'menu')]] };
+const MAIN_KB = { inline_keyboard: [[mb('📋 Нужно действие', 'orders'), mb('🕘 Последние заказы', 'all')], [mb('📊 Сегодня', 'today'), mb('💰 Неделя и план', 'week')], [mb('🧾 Налог и Соцфонд', 'tax'), mb('🔍 Найти заказ', 'find')], [mb('📢 Баннер на сайте', 'banner')]] };
 const ownerBtns = o => {
   const b = (t, a) => ({ text: t, callback_data: a + ':' + o.id });
   const row = o.status === 'new' ? [b('✅ Выдать', 'ok'), b('❌ Отказать', 'no')] : o.status === 'manual' ? [b('✅ Выдано вручную', 'mn'), b('↩️ На баланс', 'bm'), b('❌ Отказать', 'no')] : o.status === 'refund_due' ? [b('↩️ На баланс', 'rb'), b('🏦 Деньгами', 'rq'), b('❌ Отклонить', 'rx')] : null;
-  return row ? { inline_keyboard: [row] } : undefined;
+  return { inline_keyboard: row ? [row, BACK.inline_keyboard[0]] : [BACK.inline_keyboard[0]] };
 };
 const ownerLine = o => `${o.id} · ${ST_RU[o.status] || o.status} · ${o.pkg_label} · ${o.price_kgs} сом · ${new Date(o.created_at + 6 * 3600000).toISOString().slice(5, 16).replace('T', ' ')}`;
 async function ownerPanel(env, c, arg, say) {
   const adm = env.TELEGRAM_CHAT_ID, token = env.TELEGRAM_BOT_TOKEN;
   const card = async o => tgApi(env, 'sendMessage', { chat_id: adm, text: (ownerLine(o) + '\nID ' + o.player_id + (o.server_id && o.server_id !== '-' ? ' (' + o.server_id + ')' : '') + '\n' + o.method).slice(0, 900), reply_markup: ownerBtns(o) }, 10000, token);
-  if (c === 'start' || c === 'menu') { await say('Админка:\n/orders — заказы, где нужно действие\n/orders all — последние 10\n/order DK-… — один заказ\n/today — отчёт за день и месяц\n/week — финансы и недельный план\n/tax — налог и Соцфонд\n/banner текст — баннер на сайте\n\nОтвет реплаем на «💬 DK…» уходит клиенту.'); return; }
+  if (c === 'start' || c === 'menu') { await say('🛠 Админка Diamond.kg\nВыберите, что нужно. Под каждым заказом будут кнопки действий.\n\nЧтобы написать клиенту, ответьте реплаем на сообщение «💬 DK…».', MAIN_KB); return; }
+  if (c === 'find') { await say('Отправьте номер заказа командой, например:\n/order DK-2141'); return; }
+  if (c === 'banner') { const cur = await getBanner(env); await say((cur.text ? 'Сейчас на сайте: ' + cur.text + '\n\nУбрать: /banner off' : 'Баннера нет.') + '\n\nЗадать: /banner Текст'); return; }
   if (c === 'orders') {
     const rows = ((await env.DB.prepare(arg === 'all' ? 'SELECT * FROM orders ORDER BY created_at DESC LIMIT 10' : "SELECT * FROM orders WHERE status IN ('new','manual','refund_due') AND NOT (status = 'new' AND method = 'Finik') ORDER BY created_at DESC LIMIT 15").all()).results) || [];
-    if (!rows.length) { await say('Заказов, где нужно действие, нет ✅'); return; }
+    if (!rows.length) { await say(arg === 'all' ? 'Заказов пока нет' : 'Заказов, где нужно действие, нет ✅'); return; }
     for (const o of rows) await card(o);
     return;
   }
@@ -265,7 +270,7 @@ async function ordersBotMessage(env, m) {
   const token = env.TELEGRAM_BOT_TOKEN, adm = String(env.TELEGRAM_CHAT_ID || '');
   if (!adm || !m.from || !m.text) return;
   if (String(m.from.id) !== adm) { await tgApi(env, 'sendMessage', { chat_id: m.chat.id, text: 'Нет доступа. Ваш id: ' + m.from.id + (m.chat.id === m.from.id ? '' : ', чат: ' + m.chat.id) }, 10000, token); return; }
-  const say = t => tgApi(env, 'sendMessage', { chat_id: adm, text: t, reply_to_message_id: m.message_id }, 10000, token);
+  const say = (t, kb) => tgApi(env, 'sendMessage', { chat_id: adm, text: t, reply_to_message_id: m.message_id, reply_markup: kb }, 10000, token);
   const cmd = (m.text.match(/^\/(start|menu|orders|order|today|week|tax)(?:@\w+)?(?:\s+(\S+))?/i) || []);
   if (cmd[1]) { await ownerPanel(env, cmd[1].toLowerCase(), cmd[2] || '', say); return; }
   const b = m.text.match(/^\/banner(?:@\w+)?(?:\s+([\s\S]*))?$/);
@@ -288,6 +293,14 @@ export async function handleOrdersBotUpdate(env, u) {
     if (u && u.message) { await ordersBotMessage(env, u.message); return; }
     const cq = u && u.callback_query; if (!cq) return;
     const token = env.TELEGRAM_BOT_TOKEN, adm = String(env.TELEGRAM_CHAT_ID || '');
+    const mm = String(cq.data || '').match(/^m:(menu|orders|all|today|week|tax|banner|find)$/);
+    if (mm) {
+      if (!adm || String(cq.from.id) !== adm) { await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id }, 10000, token); return; }
+      await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id }, 10000, token);
+      const say = (t, kb) => tgApi(env, 'sendMessage', { chat_id: adm, text: t, reply_markup: kb || BACK }, 10000, token);
+      await ownerPanel(env, mm[1] === 'all' ? 'orders' : mm[1], mm[1] === 'all' ? 'all' : '', say);
+      return;
+    }
     const m = String(cq.data || '').match(/^(ok|mn|bm|no|mp|mr|dp|dn|dd|dr|rb|rq|rx):([A-Z0-9-]{4,20})$/);
     if (!m || !adm || String(cq.from.id) !== adm) { await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id }, 10000, token); return; }
     await adminAction(env, cq, m[1], m[2], token);

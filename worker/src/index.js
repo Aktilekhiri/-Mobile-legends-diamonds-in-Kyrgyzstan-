@@ -131,6 +131,7 @@ async function keepWebhooks(env) {
     if (!tok) continue;
     const wh = await tgApi(env, 'getWebhookInfo', {}, 10000, tok);
     const cur = wh && wh.result && wh.result.url, origin = cur ? new URL(cur).origin : WORKER_URL;
+    if (tok === env.TELEGRAM_BOT_TOKEN) { await tgApi(env, 'setMyCommands', { commands: [{ command: 'menu', description: 'Админка' }, { command: 'orders', description: 'Заказы, где нужно действие' }, { command: 'today', description: 'Отчёт за день' }, { command: 'week', description: 'Финансы и план' }] }, 10000, tok); await tgApi(env, 'setChatMenuButton', { menu_button: { type: 'commands' } }, 10000, tok); }
     const r = await tgApi(env, 'setWebhook', { url: origin + path, secret_token: secret, allowed_updates: ['message', 'callback_query'] }, 10000, tok);
     const bad = !r || !r.ok ? 'setWebhook: ' + ((r && r.description) || 'нет ответа') : (wh && wh.result && wh.result.last_error_message ? 'Telegram не может доставить: ' + wh.result.last_error_message : '');
     if (bad && new Date().getUTCMinutes() % 30 === 2) await notify(env, '🔧 Webhook ' + path + ': ' + bad);

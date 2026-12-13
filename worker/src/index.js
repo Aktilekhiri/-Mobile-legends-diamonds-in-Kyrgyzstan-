@@ -495,6 +495,7 @@ export default {
         }
         if (path === '/api/admin/self-orders' && m === 'GET') return json(req, await selfOrders(env));
         if (path === '/api/admin/self-order' && m === 'POST') {
+          if (String(env.SELF_ORDERS || '') !== '1') return err(req, 'Заказы для себя временно отключены (инцидент 13.12). Включить: переменная SELF_ORDERS=1', 503);
           const r = await selfOrder(env, await req.json().catch(() => ({})));
           return r.error ? err(req, r.error, r.status || 400) : json(req, r);
         }

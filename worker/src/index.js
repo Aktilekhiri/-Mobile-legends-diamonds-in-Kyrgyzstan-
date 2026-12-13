@@ -16,7 +16,7 @@ import { financeSummary, maybeSendWeekly, maybeRemindTaxes } from './finance.js'
 import { handleTgUpdate, handleOrdersBotUpdate } from './tgbot.js';
 import { clientImg, adminImg, clientThread, clientSend, clientUnread, adminSend, adminThreads, adminThread, getBanner, setBanner } from './msgs.js';
 import { tgApi, webhookSecret } from './tgapi.js';
-import { defer } from './notify.js';
+import { defer, notify } from './notify.js';
 import { CATALOGS, loadCosts, refreshCosts } from './catalog.js';
 import { gamesdropProbe, checkPlayer, comparePrices, regionTest, gdSpeedTest } from './gamesdrop.js';
 import { postToChannel, ensureMarket, createOffer, addOfferPhoto, submitOffer, submitOfferReceipt } from './market.js';
@@ -131,7 +131,9 @@ async function keepWebhooks(env) {
     if (!tok) continue;
     const wh = await tgApi(env, 'getWebhookInfo', {}, 10000, tok);
     const cur = wh && wh.result && wh.result.url, origin = cur ? new URL(cur).origin : WORKER_URL;
-    await tgApi(env, 'setWebhook', { url: origin + path, secret_token: secret, allowed_updates: ['message', 'callback_query'] }, 10000, tok);
+    const r = await tgApi(env, 'setWebhook', { url: origin + path, secret_token: secret, allowed_updates: ['message', 'callback_query'] }, 10000, tok);
+    const bad = !r || !r.ok ? 'setWebhook: ' + ((r && r.description) || 'нет ответа') : (wh && wh.result && wh.result.last_error_message ? 'Telegram не может доставить: ' + wh.result.last_error_message : '');
+    if (bad && new Date().getUTCMinutes() % 30 === 2) await notify(env, '🔧 Webhook ' + path + ': ' + bad);
   }
 }
 

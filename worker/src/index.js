@@ -245,6 +245,7 @@ export default {
       if (path === '/api/login' && m === 'POST') {
         if (!env.ADMIN_PASSWORD) return err(req, 'ADMIN_PASSWORD не задан в Cloudflare', 500);
         if (!tokenKey(env)) return err(req, 'TOKEN_SECRET не задан в Cloudflare (случайная строка от 32 символов)', 503);
+        if ((req.headers.get('CF-IPCountry') || '') === 'T1') return err(req, 'Недоступно', 403);   // вход админа из сети Tor закрыт: перебор пароля шёл через Tor
         const b = await req.json().catch(() => ({}));
         // защита от перебора: не более 5 неверных попыток с одного IP за 15 минут (счётчик в существующей promo_tries)
         const lwho = 'adm:' + (req.headers.get('CF-Connecting-IP') || 'x').slice(0, 45);
@@ -252,6 +253,8 @@ export default {
           await env.DB.prepare('CREATE TABLE IF NOT EXISTS promo_tries (who TEXT NOT NULL, at INTEGER NOT NULL)').run();
           const lt = await env.DB.prepare('SELECT COUNT(*) AS c FROM promo_tries WHERE who = ? AND at > ?').bind(lwho, Date.now() - 900000).first();
           if (lt && lt.c >= 5) return err(req, 'Слишком много попыток. Подождите 15 минут.', 429);
+          const gt = await env.DB.prepare("SELECT COUNT(*) AS c FROM promo_tries WHERE who LIKE 'adm:%' AND at > ?").bind(Date.now() - 900000).first();   // общий предел: перебор с разных IP
+          if (gt && gt.c >= 20) { if (gt.c === 20) { await env.DB.prepare('INSERT INTO promo_tries (who, at) VALUES (?, ?)').bind('adm:blocked', Date.now()).run(); await notify(env, '🛡 Идёт перебор пароля админки (20+ неверных попыток за 15 минут с разных IP). Вход заблокирован на 15 минут.'); } return err(req, 'Слишком много попыток. Подождите 15 минут.', 429); }
         } catch (e) { return err(req, 'Вход временно недоступен, попробуйте позже', 503); }
         const ok = safeEqual(String(b.password || ''), String(env.ADMIN_PASSWORD));
         if (!ok) {

@@ -175,6 +175,7 @@ export async function adminWalletOp(env, b) {
   if (op === 'credit') {
     const r = await credit(env, owner, amount, 'admin', ref, note || 'Начисление администратором');
     await tellOwner(env, owner, `💰 <b>На ваш баланс зачислено ${amount} сом</b>${note ? '\n' + esc(note) : ''}\nСейчас на балансе ${r.balance} сом.`);
+    await notify(env, `🛡 Начисление админом: ${amount} сом клиенту ${who}. Если это были не вы, смените ADMIN_PASSWORD и TOKEN_SECRET.`);
     return { ok: true, balance: r.balance };
   }
   const d = await debit(env, owner, amount, op === 'withdraw' ? 'withdraw' : 'admin', ref, note || (op === 'withdraw' ? 'Вывод' : 'Списание администратором'));

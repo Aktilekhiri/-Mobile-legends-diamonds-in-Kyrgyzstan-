@@ -251,6 +251,12 @@ export async function confirmOrder(env, id) {
   if (!o) return { error: 'Заказ не найден', status: 404 };
   if (o.status !== 'new') return { error: 'Заказ уже обработан (статус: ' + o.status + ')', status: 409 };
   if (!o.offer_id) return { error: 'Для этого пакета нет авто-выдачи, выдайте вручную', status: 409 };
+  // защита от выдачи без оплаты: нужен платёж Finik, списание с баланса или промо (иначе даже админ-токен не потратит деньги у поставщика)
+  if (!(o.method === 'promo' && Number(o.price_kgs) === 0)) {   // промо-заказы создаются только внутри (цена 0), клиент с ценой 0 заказ не создаст
+    const fp = await env.DB.prepare('SELECT 1 AS x FROM finik_payments WHERE order_id = ? LIMIT 1').bind(id).first().catch(() => null);
+    const wp = !fp && await env.DB.prepare("SELECT 1 AS x FROM wallet_tx WHERE kind = 'spend' AND ref = ? LIMIT 1").bind(id).first().catch(() => null);
+    if (!fp && !wp) { await notify(env, `🛡 Заказ ${id}: выдача отклонена, оплата не найдена (Finik или баланс).`); return { error: 'Оплата не найдена: выдача заблокирована', status: 402 }; }
+  }
   if (!FZ_READY) return { error: 'Авто-выдача ещё не включена. Выдайте заказ вручную и нажмите «Выдал вручную».', status: 503 };
   // сразу блокируем повторное нажатие
   const lock = await env.DB.prepare("UPDATE orders SET status='processing', confirmed_at=?, updated_at=? WHERE id=? AND status='new'")

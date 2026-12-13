@@ -245,18 +245,25 @@ async function setStatus(env, id, patch) {
   await env.DB.prepare(`UPDATE orders SET ${sets}, updated_at = ? WHERE id = ?`).bind(...keys.map(k => patch[k]), Date.now(), id).run();
 }
 
+// Заказ оплачен: платёж Finik на полную сумму, списание с баланса на полную сумму, либо внутренний промо-заказ с ценой 0
+export async function orderPaid(env, o) {
+  if (o.method === 'promo' && Number(o.price_kgs) === 0) return true;   // промо-заказы создаются только внутри (цена 0), клиент с ценой 0 заказ не создаст
+  const price = Number(o.price_kgs) || 0;
+  if (!(price > 0)) return false;
+  const fp = await env.DB.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM finik_payments WHERE order_id = ?').bind(o.id).first().catch(() => null);
+  if (fp && Number(fp.s) + 0.01 >= price) return true;
+  const wp = await env.DB.prepare("SELECT COALESCE(SUM(-amount),0) AS s FROM wallet_tx WHERE kind = 'spend' AND ref = ?").bind(o.id).first().catch(() => null);
+  return !!(wp && Number(wp.s) >= Math.round(price));
+}
+
 // Подтверждение оплаты: отправляем заказ на FazerCards (один раз, ключ идемпотентности = код заказа)
 export async function confirmOrder(env, id) {
   const o = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first();
   if (!o) return { error: 'Заказ не найден', status: 404 };
   if (o.status !== 'new') return { error: 'Заказ уже обработан (статус: ' + o.status + ')', status: 409 };
   if (!o.offer_id) return { error: 'Для этого пакета нет авто-выдачи, выдайте вручную', status: 409 };
-  // защита от выдачи без оплаты: нужен платёж Finik, списание с баланса или промо (иначе даже админ-токен не потратит деньги у поставщика)
-  if (!(o.method === 'promo' && Number(o.price_kgs) === 0)) {   // промо-заказы создаются только внутри (цена 0), клиент с ценой 0 заказ не создаст
-    const fp = await env.DB.prepare('SELECT 1 AS x FROM finik_payments WHERE order_id = ? LIMIT 1').bind(id).first().catch(() => null);
-    const wp = !fp && await env.DB.prepare("SELECT 1 AS x FROM wallet_tx WHERE kind = 'spend' AND ref = ? LIMIT 1").bind(id).first().catch(() => null);
-    if (!fp && !wp) { await notify(env, `🛡 Заказ ${id}: выдача отклонена, оплата не найдена (Finik или баланс).`); return { error: 'Оплата не найдена: выдача заблокирована', status: 402 }; }
-  }
+  // защита от выдачи без оплаты: нужен платёж Finik на полную сумму, списание с баланса или промо (иначе даже админ-токен не потратит деньги у поставщика)
+  if (!(await orderPaid(env, o))) { await notify(env, `🛡 Заказ ${id}: выдача отклонена, оплата не найдена или неполная (Finik или баланс).`); return { error: 'Оплата не найдена: выдача заблокирована', status: 402 }; }
   if (!FZ_READY) return { error: 'Авто-выдача ещё не включена. Выдайте заказ вручную и нажмите «Выдал вручную».', status: 503 };
   // сразу блокируем повторное нажатие
   const lock = await env.DB.prepare("UPDATE orders SET status='processing', confirmed_at=?, updated_at=? WHERE id=? AND status='new'")
@@ -554,9 +561,10 @@ export async function refundToBalance(env, id) {
   return { ok: true };
 }
 export async function markManualDone(env, id) {
-  const o = await env.DB.prepare('SELECT status FROM orders WHERE id = ?').bind(id).first();
+  const o = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first();
   if (!o) return { error: 'Заказ не найден', status: 404 };
   if (!['manual', 'new'].includes(o.status)) return { error: 'Нельзя (статус: ' + o.status + ')', status: 409 };
+  if (!(await orderPaid(env, o))) return { error: 'Оплата не найдена: заказ нельзя отметить выданным', status: 402 };
   await setStatus(env, id, { status: 'delivered', finished_at: Date.now() });
   await sendOrderMail(env, id, 'delivered', gameTitle);
   await tgNotifyOrder(env, id, 'delivered');

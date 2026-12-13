@@ -5,7 +5,7 @@ const ALLOWED_ORIGINS = ['https://diamond.kg', 'https://www.diamond.kg', 'http:/
 const STATUSES = ['available', 'sold', 'hidden'];
 const MAX_PHOTOS = 6;
 const MAX_PHOTO_BYTES = 450 * 1024;
-const TOKEN_DAYS = 30;
+const TOKEN_DAYS = 1;   // токен админки живёт 24 часа (раньше 30 дней)
 const enc = new TextEncoder();
 import { checkBalance } from './balance.js';
 import { indgmWebhook } from './indgm.js';

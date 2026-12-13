@@ -230,6 +230,36 @@ async function adminAction(env, cq, act, id, token) {
   else await call('editMessageText', { chat_id: chat, message_id: mid, text: ((m.text || '') + mark).slice(0, 3900), reply_markup: { inline_keyboard: [] } });
 }
 
+// ---------- админка в телефоне: команды владельца в боте заказов ----------
+const ST_RU = { new: '🆕 новый', processing: '⏳ выдаётся', delivered: '✅ выдан', manual: '✋ вручную', cancelled: '❌ отказ', refunded: '↩️ возврат', refund_due: '🏦 вернуть деньги', balance: '↩️ на баланс' };
+const ownerBtns = o => {
+  const b = (t, a) => ({ text: t, callback_data: a + ':' + o.id });
+  const row = o.status === 'new' ? [b('✅ Выдать', 'ok'), b('❌ Отказать', 'no')] : o.status === 'manual' ? [b('✅ Выдано вручную', 'mn'), b('↩️ На баланс', 'bm'), b('❌ Отказать', 'no')] : o.status === 'refund_due' ? [b('↩️ На баланс', 'rb'), b('🏦 Деньгами', 'rq'), b('❌ Отклонить', 'rx')] : null;
+  return row ? { inline_keyboard: [row] } : undefined;
+};
+const ownerLine = o => `${o.id} · ${ST_RU[o.status] || o.status} · ${o.pkg_label} · ${o.price_kgs} сом · ${new Date(o.created_at + 6 * 3600000).toISOString().slice(5, 16).replace('T', ' ')}`;
+async function ownerPanel(env, c, arg, say) {
+  const adm = env.TELEGRAM_CHAT_ID, token = env.TELEGRAM_BOT_TOKEN;
+  const card = async o => tgApi(env, 'sendMessage', { chat_id: adm, text: (ownerLine(o) + '\nID ' + o.player_id + (o.server_id && o.server_id !== '-' ? ' (' + o.server_id + ')' : '') + '\n' + o.method).slice(0, 900), reply_markup: ownerBtns(o) }, 10000, token);
+  if (c === 'start' || c === 'menu') { await say('Админка:\n/orders — заказы, где нужно действие\n/orders all — последние 10\n/order DK-… — один заказ\n/today — отчёт за день и месяц\n/week — финансы и недельный план\n/tax — налог и Соцфонд\n/banner текст — баннер на сайте\n\nОтвет реплаем на «💬 DK…» уходит клиенту.'); return; }
+  if (c === 'orders') {
+    const rows = ((await env.DB.prepare(arg === 'all' ? 'SELECT * FROM orders ORDER BY created_at DESC LIMIT 10' : "SELECT * FROM orders WHERE status IN ('new','manual','refund_due') AND NOT (status = 'new' AND method = 'Finik') ORDER BY created_at DESC LIMIT 15").all()).results) || [];
+    if (!rows.length) { await say('Заказов, где нужно действие, нет ✅'); return; }
+    for (const o of rows) await card(o);
+    return;
+  }
+  if (c === 'order') {
+    const id = (arg.match(/DK(?:-\d{3,7}|[A-Z0-9]{8})/i) || [])[0];
+    const o = id && await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id.toUpperCase()).first();
+    if (!o) { await say('Заказ не найден. Пример: /order DK-2141'); return; }
+    await card(o); return;
+  }
+  const f = await financeSummary(env);
+  if (c === 'today') await say(await buildReport(env, Date.now()));
+  else if (c === 'week') await say(weeklyText(f));
+  else if (c === 'tax') { const q = f.quarter; await say(q ? `🧾 Налог за ${q.period}: ${q.tax} сом (2% от ${q.finik.base} сом). Срок: до ${q.due}.\nСоцфонд: следующий взнос ${q.social_next.amount} сом до ${q.social_next.due}.` : 'Данных по налогу нет'); }
+}
+
 // Сообщения владельца боту заказов: ответ реплаем на «💬 DK…» уходит клиенту в чат; /banner текст — баннер на сайте; /banner off — убрать
 async function ordersBotMessage(env, m) {
   const token = env.TELEGRAM_BOT_TOKEN, adm = String(env.TELEGRAM_CHAT_ID || '');

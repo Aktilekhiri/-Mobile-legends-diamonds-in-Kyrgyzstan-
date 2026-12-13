@@ -3081,8 +3081,7 @@ async function payWithFinik(ui) {
 }
 document.addEventListener('DOMContentLoaded', () => { try { if (!window.DK_API) return; const show = p => { window.FAST_PAY = p; const b = document.getElementById('finikBox'); if (b) b.hidden = false; };
   const off = () => { const o = document.getElementById('finikOff'); if (o) o.hidden = false; };
-  const test = /[?&]gopaytest=1/.test(location.search);   // владелец проверяет GoPay до публичного запуска
-  fetch(API_BASE() + '/api/gopay/status').then(r => r.json()).then(j => { if (j && (j.enabled || (test && j.ready))) show('gopay'); else return fetch(API_BASE() + '/api/finik/status').then(r => r.json()).then(f => { if (f && f.enabled) show('finik'); else off(); }); }).catch(off); } catch (e) {} });
+  fetch(API_BASE() + '/api/finik/status').then(r => r.json()).then(f => { if (f && f.enabled) show('finik'); else off(); }).catch(off); } catch (e) {} });
 
 
 
@@ -3348,7 +3347,7 @@ let _opCode = '', _opSec = '', _opTick = null, _opPoll = null;
 function opStop() { clearInterval(_opTick); clearTimeout(_opPoll); _opTick = _opPoll = null; }
 const OP_HEAD = { new: ['⏳', 'Проверяем оплату'], manual: ['⏳', 'Проверяем оплату'], processing: ['⚙️', 'Оплачено, выдаём заказ'], delivered: ['✅', 'Заказ выполнен'], balance: ['↩️', 'Деньги вернулись на баланс'], refund_due: ['⚠️', 'Возврат денег'], refunded: ['↩️', 'Деньги возвращены'], cancelled: ['✖️', 'Заказ отменён'] };
 const opDate = ms => ms ? new Date(ms).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(' г.', '').replace(' в ', ', ') : '—';
-function opMethod(m) { return /finik|gopay/i.test(m || '') ? 'Банк КР · QR' : m === 'Баланс' ? 'Баланс сайта' : (m || '—'); }
+function opMethod(m) { return /finik/i.test(m || '') ? 'Банк КР · QR' : m === 'Баланс' ? 'Баланс сайта' : (m || '—'); }
 function opRender(o) {
   const box = document.getElementById('opBox'); if (!box) return;
   const waiting = o.status === 'new' && !!o.pay_url;
@@ -3359,7 +3358,7 @@ function opRender(o) {
     <div class="op-head"><span class="op-ic" aria-hidden="true">${hd[0]}</span><div class="op-ht"><b>${esc(hd[1])}</b><span class="op-timer" id="opTimer" ${waiting ? '' : 'hidden'}></span></div><span class="op-no">№${esc(o.id)}</span></div>
     <div class="op-body">
       <div class="op-prod"><img src="/img/games/${esc(o.region)}.webp" width="56" height="56" alt="" onerror="this.onerror=null;this.src='/img/games/mlbb.webp'"><div><small>${esc((gamesData[o.region] || {}).name || 'Mobile Legends')}</small><b>${esc(o.pkg_label)}</b></div></div>
-      ${o.mine ? `<div class="op-row"><span>ID</span><b>${id}</b></div><div class="op-row"><span>Оплата</span><b>${/finik|gopay/i.test(o.method || '') ? '<img class="op-pi" src="/img/pay/qr.webp" width="22" height="22" alt=""> ' : ''}${esc(opMethod(o.method))}</b></div>` : ''}
+      ${o.mine ? `<div class="op-row"><span>ID</span><b>${id}</b></div><div class="op-row"><span>Оплата</span><b>${/finik/i.test(o.method || '') ? '<img class="op-pi" src="/img/pay/qr.webp" width="22" height="22" alt=""> ' : ''}${esc(opMethod(o.method))}</b></div>` : ''}
       <div class="op-row total"><span>Сумма</span><b>${esc(o.price_kgs)} сом</b></div>
       <div class="op-foot"><div><small>Дата</small><b>${esc(opDate(o.created_at))}</b></div><div><small>Оплачен</small><b>${esc(opDate(o.confirmed_at))}</b></div><div><small>Выполнен</small><b>${esc(opDate(o.status === 'delivered' ? o.finished_at : 0))}</b></div></div>
     </div>

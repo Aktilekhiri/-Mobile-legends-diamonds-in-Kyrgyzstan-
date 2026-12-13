@@ -23,7 +23,6 @@ import { postToChannel, ensureMarket, createOffer, addOfferPhoto, submitOffer, s
 import { createDeal, viewDeal, dealPaid, dealConfirm, dealProblem, remindDeals } from './deals.js';
 import { startFinikOrder, finikWebhook, cleanupFinik, finikReady } from './finik.js';
 import { loginWithTelegram, walletInfo, startTopup, startWalletOrder, makeLinkCode, adminWallets, adminWalletHistory, adminWalletOp } from './wallet.js';
-import { startGopayOrder, gopayWebhook, cleanupGopay, gopayReady, gopayPublic } from './gopay.js';
 import { redeemPromo } from './promo.js';
 import { aiChat, aiReady } from './aichat.js';
 import { SHOP } from './shop_data.js';
@@ -257,16 +256,8 @@ export default {
         const r = await startFinikOrder(env, req.headers.get('CF-Connecting-IP') || '', b, uid);
         return r.error ? err(req, r.error, r.status || 400) : json(req, r, 201);
       }
-      // оплата через GoPay (ELQR): то же самое, вебхук events_url подтверждает оплату сам
-      if (path === '/api/orders/gopay' && m === 'POST') {
-        const b = await req.json().catch(() => ({}));
-        const uid = await userFromRequest(req, env);
-        if (!uid) return err(req, 'Войдите через Google или Telegram, чтобы оформить заказ', 401);
-        const r = await startGopayOrder(env, req.headers.get('CF-Connecting-IP') || '', b, uid);
-        return r.error ? err(req, r.error, r.status || 400) : json(req, r, 201);
-      }
       // ИИ-чат: приём заказа в диалоге (история приходит с клиента, цены и оплата считаются на сервере)
-      if (path === '/api/chat/status' && m === 'GET') return json(req, { enabled: aiReady(env), ai: aiReady(env), pay: gopayPublic(env) ? 'gopay' : (finikReady(env) ? 'finik' : '') }, 200, { 'Cache-Control': 'public, max-age=60' });
+      if (path === '/api/chat/status' && m === 'GET') return json(req, { enabled: aiReady(env), ai: aiReady(env), pay: finikReady(env) ? 'finik' : '' }, 200, { 'Cache-Control': 'public, max-age=60' });
       if (path === '/api/availability' && m === 'GET') return json(req, { off: await offKeys(env), promo: Object.fromEntries(Object.entries(await getPromo(env)).map(([k, v]) => [k, v[0]])) }, 200, { 'Cache-Control': 'public, max-age=60' });
       if (path === '/api/chat/catalog' && m === 'GET') { const off = new Set(await offKeys(env)); return json(req, { shop: SHOP.map(g => ({ ...g, packs: g.packs.filter(p => !off.has(g.id + ':' + p.k)) })) }, 200, { 'Cache-Control': 'public, max-age=60' }); }
       if (path === '/api/chat' && m === 'POST') {
@@ -274,11 +265,6 @@ export default {
         const ip = req.headers.get('CF-Connecting-IP') || '';
         const r = await aiChat(env, { history: b.messages, ip, userId: await userFromRequest(req, env), channel: 'web', sid: String(b.sid || '').slice(0, 40), qa: true, orderId: String(b.order || '').slice(0, 20) });
         return r.error ? err(req, r.error, r.status || 400) : json(req, r);
-      }
-      if (path === '/api/gopay/status' && m === 'GET') return json(req, { enabled: gopayPublic(env), ready: gopayReady(env) }, 200, { 'Cache-Control': 'public, max-age=60' });
-      if (path === '/api/gopay/webhook' && m === 'POST') {
-        const r = await gopayWebhook(env, req);
-        return new Response(r.body, { status: r.status });
       }
       if (path === '/api/finik/status' && m === 'GET') return json(req, { enabled: finikReady(env) }, 200, { 'Cache-Control': 'public, max-age=60' });
       if (path === '/api/finik/webhook' && m === 'POST') {
@@ -655,7 +641,6 @@ export default {
     ctx.waitUntil(maybeRemindTaxes(env).catch(() => {}));
     ctx.waitUntil(remindDeals(env).catch(() => {}));
     ctx.waitUntil(cleanupFinik(env).catch(() => {}));
-    ctx.waitUntil(cleanupGopay(env).catch(() => {}));
     ctx.waitUntil(ipaccRemind(env).catch(() => {}));
   },
 };

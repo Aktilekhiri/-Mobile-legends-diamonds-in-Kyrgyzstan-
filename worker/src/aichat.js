@@ -6,7 +6,6 @@
 import { SHOP } from './shop_data.js';
 import { createOrder } from './orders.js';
 import { startFinikOrder, finikReady } from './finik.js';
-import { startGopayOrder, gopayPublic } from './gopay.js';
 import { notify } from './notify.js';
 import { clientSend } from './msgs.js';
 
@@ -19,7 +18,7 @@ const WA = '+996 555 920 204';
 const provider = env => env.AI_PROVIDER || (env.ANTHROPIC_API_KEY ? 'anthropic' : 'workers');
 export const aiReady = env => String(env.AI_ENABLED || '') === '1' && (provider(env) === 'anthropic' ? !!env.ANTHROPIC_API_KEY : !!env.AI);
 const useWorkers = env => !!env.AI && provider(env) === 'workers';
-const fastReady = env => gopayPublic(env) || finikReady(env);
+const fastReady = env => finikReady(env);
 const money = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 const gameById = id => SHOP.find(g => g.id === String(id || ''));
@@ -128,7 +127,7 @@ async function runTool(env, name, a, ctx) {
       if (!useQr && ctx.channel === 'tg') return { error: 'В Telegram оплата вручную через меню /menu → Пополнить игру' };
       const phone = useQr ? '000' + String(ctx.sid || Date.now()).replace(/\D/g, '').slice(-9).padStart(9, '7') : String(a.phone || '');
       const body = { region: g.region, pkg: p.k, pkgLabel: p.l, price: p.p, phone, playerId: g.none ? '' : String(a.player_id || ''), serverId: String(a.server_id || ''), method: useQr ? 'QR (чат)' : 'Mbank/O!Банк (чат)', deferNotify: !useQr };
-      const r = useQr ? await (gopayPublic(env) ? startGopayOrder : startFinikOrder)(env, ctx.ip, body, ctx.userId) : await createOrder(env, ctx.ip, body, ctx.userId);
+      const r = useQr ? await startFinikOrder(env, ctx.ip, body, ctx.userId) : await createOrder(env, ctx.ip, body, ctx.userId);
       if (r.error) return { error: r.error };
       ctx.created++;
       if (ctx.tgChat) await env.DB.prepare('UPDATE orders SET tg_chat = ?, tg_user = ? WHERE id = ?').bind(ctx.tgChat, ctx.tgUser || '', r.id).run();

@@ -48,6 +48,9 @@ export async function verifyGoogleIdToken(idToken) {
     const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlToBytes(parts[2]), enc.encode(parts[0] + '.' + parts[1]));
     if (!ok) return null;
     if (payload.aud !== GOOGLE_CLIENT_ID) return null;
+    // токены сервисных аккаунтов Google с нашим aud принимать нельзя (azp = id сервисного аккаунта, почта *.gserviceaccount.com)
+    if (payload.azp && payload.azp !== GOOGLE_CLIENT_ID) return null;
+    if (/\.gserviceaccount\.com$/i.test(String(payload.email || ''))) return null;
     if (payload.iss !== 'https://accounts.google.com' && payload.iss !== 'accounts.google.com') return null;
     if (!payload.exp || payload.exp * 1000 < Date.now()) return null;
     if (!payload.sub || !/^\d{5,40}$/.test(String(payload.sub))) return null;

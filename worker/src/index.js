@@ -131,6 +131,10 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
     const m = req.method;
     if (m === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+    // АВАРИЙНОЕ ОТКЛЮЧЕНИЕ (инцидент 13.12.2026): всё API закрыто, кроме вебхуков оплаты/поставщика/Telegram. Открыть: переменная SITE_ON=1 в Cloudflare.
+    if (String(env0.SITE_ON || '') !== '1' && path.startsWith('/api') && !/^\/api\/(finik\/webhook|fz\/webhook|tg\/)/.test(path)) {
+      return new Response(JSON.stringify({ error: 'Сайт временно на техническом обслуживании. Скоро вернёмся.' }), { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': '1800', ...cors(req) } });
+    }
 
     try {
       // фото (публично, кэшируется навсегда — id не меняется)

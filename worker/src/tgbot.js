@@ -9,6 +9,8 @@ import { startFinikOrder, finikReady } from './finik.js';
 const fastReady = env => finikReady(env);
 import { publishOffer, rejectOffer, createOffer, addOfferPhoto, submitOffer, markup as sellMarkup, GAMES as SELL_GAMES } from './market.js';
 import { notify } from './notify.js';
+import { financeSummary, weeklyText } from './finance.js';
+import { buildReport } from './report.js';
 import { adminSend, getBanner, setBanner } from './msgs.js';
 import { refundRequestAction, requestRefund, refundToBalance } from './orders.js';
 import { startTopup, startWalletOrder, linkTelegram, TOPUP_MIN, TOPUP_MAX } from './wallet.js';
@@ -233,6 +235,8 @@ async function ordersBotMessage(env, m) {
   const token = env.TELEGRAM_BOT_TOKEN, adm = String(env.TELEGRAM_CHAT_ID || '');
   if (!adm || !m.from || String(m.from.id) !== adm || !m.text) return;
   const say = t => tgApi(env, 'sendMessage', { chat_id: adm, text: t, reply_to_message_id: m.message_id }, 10000, token);
+  const cmd = (m.text.match(/^\/(start|menu|orders|order|today|week|tax)(?:@\w+)?(?:\s+(\S+))?/i) || []);
+  if (cmd[1]) { await ownerPanel(env, cmd[1].toLowerCase(), cmd[2] || '', say); return; }
   const b = m.text.match(/^\/banner(?:@\w+)?(?:\s+([\s\S]*))?$/);
   if (b) {
     const t = (b[1] || '').trim();

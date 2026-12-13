@@ -122,6 +122,19 @@ function fromBase64(str) {
 }
 
 // ---------- роутер ----------
+// Раз в 5 минут сами переподключаем webhooks обоих Telegram-ботов (после смены пароля секрет изменился, админки нет)
+const WORKER_URL = 'https://mobile-legends-diamonds-in-kyrgyzstan.aktilek123z.workers.dev';
+async function keepWebhooks(env) {
+  if (new Date().getUTCMinutes() % 5 !== 2) return;
+  const secret = await webhookSecret(env);
+  for (const [tok, path] of [[env.TG_SHOP_BOT_TOKEN, '/api/tg/webhook'], [env.TELEGRAM_BOT_TOKEN, '/api/tg/orders-webhook']]) {
+    if (!tok) continue;
+    const wh = await tgApi(env, 'getWebhookInfo', {}, 10000, tok);
+    const cur = wh && wh.result && wh.result.url, origin = cur ? new URL(cur).origin : WORKER_URL;
+    await tgApi(env, 'setWebhook', { url: origin + path, secret_token: secret, allowed_updates: ['message', 'callback_query'] }, 10000, tok);
+  }
+}
+
 export default {
   async fetch(req, env0, ctx) {
     loadCosts(env0); await refreshCosts(env0);
@@ -631,6 +644,7 @@ export default {
   // раз в минуту опрашиваем FazerCards по заказам, которые ещё в обработке
   async scheduled(event, env, ctx) {
     loadCosts(env); await refreshCosts(env);
+    ctx.waitUntil(keepWebhooks(env).catch(() => {}));
     ctx.waitUntil(pollProcessing(env).catch(() => {}));
     ctx.waitUntil(syncAvailability(env).catch(() => {}));
     ctx.waitUntil(checkBalance(env).catch(() => {}));

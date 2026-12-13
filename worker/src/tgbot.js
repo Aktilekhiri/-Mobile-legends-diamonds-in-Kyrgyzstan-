@@ -233,7 +233,8 @@ async function adminAction(env, cq, act, id, token) {
 // Сообщения владельца боту заказов: ответ реплаем на «💬 DK…» уходит клиенту в чат; /banner текст — баннер на сайте; /banner off — убрать
 async function ordersBotMessage(env, m) {
   const token = env.TELEGRAM_BOT_TOKEN, adm = String(env.TELEGRAM_CHAT_ID || '');
-  if (!adm || !m.from || String(m.from.id) !== adm || !m.text) return;
+  if (!adm || !m.from || !m.text) return;
+  if (String(m.from.id) !== adm) { await tgApi(env, 'sendMessage', { chat_id: m.chat.id, text: 'Нет доступа. Ваш id: ' + m.from.id + (m.chat.id === m.from.id ? '' : ', чат: ' + m.chat.id) }, 10000, token); return; }
   const say = t => tgApi(env, 'sendMessage', { chat_id: adm, text: t, reply_to_message_id: m.message_id }, 10000, token);
   const cmd = (m.text.match(/^\/(start|menu|orders|order|today|week|tax)(?:@\w+)?(?:\s+(\S+))?/i) || []);
   if (cmd[1]) { await ownerPanel(env, cmd[1].toLowerCase(), cmd[2] || '', say); return; }
@@ -260,7 +261,7 @@ export async function handleOrdersBotUpdate(env, u) {
     const m = String(cq.data || '').match(/^(ok|mn|bm|no|mp|mr|dp|dn|dd|dr|rb|rq|rx):([A-Z0-9-]{4,20})$/);
     if (!m || !adm || String(cq.from.id) !== adm) { await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id }, 10000, token); return; }
     await adminAction(env, cq, m[1], m[2], token);
-  } catch (e) { console.log('orders bot error', String(e && e.stack || e).slice(0, 300)); }
+  } catch (e) { console.log('orders bot error', String(e && e.stack || e).slice(0, 300)); try { await notify(env, '⚠️ Ошибка бота заказов: ' + String(e && e.message || e).slice(0, 200)); } catch (_) {} }
 }
 
 

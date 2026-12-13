@@ -535,29 +535,6 @@ export async function markRefunded(env, id) {
 }
 // Возврат на баланс сайта по решению админа: заказ завис (processing), нужен ручной разбор (manual) или ждёт возврата (refund_due).
 // Статус 'balance' в финансы не попадает (там только delivered). Зачисление идемпотентно: повторное нажатие деньги не удвоит.
-// Заказ для себя (админ): без оплаты, сразу уходит поставщику по себестоимости. Метод «Для себя» не входит в финансы (FIN_WHERE).
-export async function selfOrder(env, b) {
-  const g = SHOP.find(x => x.id === String(b.game || ''));
-  const p = g && g.packs.find(x => x.k === String(b.pack || ''));
-  if (!g || !p) return { error: 'Игра или пакет не найдены', status: 400 };
-  const r = await createOrder(env, '', { region: g.region, pkg: p.k, pkgLabel: p.l, price: 0, method: 'Для себя', phone: '',
-    playerId: g.none ? '' : String(b.playerId || ''), serverId: String(b.serverId || ''), deferNotify: true }, null, { promo: true, forceAuto: true });
-  if (r.error) return r;
-  if (r.status !== 'new') {
-    await setStatus(env, r.id, { status: 'cancelled', fail_reason: 'Нет авто-выдачи для этого пакета' });
-    return { error: 'Для этого пакета нет авто-выдачи у поставщика', status: 409 };
-  }
-  const c = await confirmOrder(env, r.id);
-  if (c.error) {
-    await setStatus(env, r.id, { status: 'cancelled', fail_reason: String(c.error).slice(0, 250), finished_at: Date.now() });
-    return { error: c.error, status: c.status || 502 };
-  }
-  return { ok: true, id: r.id };
-}
-export async function selfOrders(env) {
-  const { results } = await env.DB.prepare("SELECT id, created_at, pkg_label, region, player_id, server_id, status, fail_reason, delivery, cost_usd FROM orders WHERE method = 'Для себя' ORDER BY created_at DESC LIMIT 30").all();
-  return { orders: results };
-}
 
 export async function refundToBalance(env, id) {
   const o = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first();

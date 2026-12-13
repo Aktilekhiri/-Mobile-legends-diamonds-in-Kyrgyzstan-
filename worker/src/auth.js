@@ -73,17 +73,21 @@ function safeEqual(a, b) {
 }
 
 // Токен сессии: u1.<sub>.<exp>.<подпись>. Подписываем с префиксом, чтобы он не подошёл как токен админки.
+// Ключ подписи токенов: отдельный случайный секрет TOKEN_SECRET (не короче 32 символов). Раньше ключом был ADMIN_PASSWORD:
+// подпись из токена клиента позволяла подобрать слабый пароль админки офлайн (инцидент 13.12.2026).
+export const tokenKey = env => (env && typeof env.TOKEN_SECRET === 'string' && env.TOKEN_SECRET.length >= 32) ? env.TOKEN_SECRET : null;
 export async function makeSession(env, sub) {
+  if (!tokenKey(env)) throw new Error('TOKEN_SECRET не задан');
   const exp = String(Date.now() + SESSION_DAYS * 86400000);
-  return ['u1', sub, exp, await hmac(env.ADMIN_PASSWORD, 'user:' + sub + ':' + exp)].join('.');
+  return ['u1', sub, exp, await hmac(tokenKey(env), 'user:' + sub + ':' + exp)].join('.');
 }
 // Возвращает sub (id Google-пользователя) или null.
 export async function userFromRequest(req, env) {
-  if (!env.ADMIN_PASSWORD) return null;
+  if (!tokenKey(env)) return null;
   const t = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   const [v, sub, exp, sig] = t.split('.');
   if (v !== 'u1' || !sub || !exp || !sig || !/^\d{5,40}$/.test(sub) || Number(exp) < Date.now()) return null;
-  return safeEqual(sig, await hmac(env.ADMIN_PASSWORD, 'user:' + sub + ':' + exp)) ? sub : null;
+  return safeEqual(sig, await hmac(tokenKey(env), 'user:' + sub + ':' + exp)) ? sub : null;
 }
 
 let waCol = false;

@@ -9,7 +9,7 @@ const TOKEN_DAYS = 1;   // токен админки живёт 24 часа (р�
 const enc = new TextEncoder();
 import { checkBalance } from './balance.js';
 import { indgmWebhook } from './indgm.js';
-import { loginWithGoogle, getMe, saveContact, listMyOrders, userFromRequest, adminListUsers } from './auth.js';
+import { loginWithGoogle, getMe, saveContact, listMyOrders, userFromRequest, adminListUsers, tokenKey } from './auth.js';
 import { maybeSendReport } from './report.js';
 import { ipaccHandle, ipaccRemind } from './ipacc.js';
 import { financeSummary, maybeSendWeekly, maybeRemindTaxes } from './finance.js';
@@ -50,7 +50,7 @@ function json(req, data, status = 200, extra = {}) {
 }
 const err = (req, msg, status = 400) => json(req, { error: msg }, status);
 
-// ---------- токены (HMAC, ключ = ADMIN_PASSWORD) ----------
+// ---------- токены (HMAC, ключ = отдельный секрет TOKEN_SECRET, не пароль админки) ----------
 function b64url(buf) {
   let s = '';
   const b = new Uint8Array(buf);
@@ -69,14 +69,14 @@ function safeEqual(a, b) {
 }
 async function makeToken(env) {
   const exp = String(Date.now() + TOKEN_DAYS * 86400000);
-  return exp + '.' + (await hmac(env.ADMIN_PASSWORD, exp));
+  return exp + '.' + (await hmac(tokenKey(env), exp));
 }
 async function isAdmin(req, env) {
-  if (!env.ADMIN_PASSWORD) return false;
+  if (!env.ADMIN_PASSWORD || !tokenKey(env)) return false;
   const t = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   const [exp, sig] = t.split('.');
   if (!exp || !sig || Number(exp) < Date.now()) return false;
-  return safeEqual(sig, await hmac(env.ADMIN_PASSWORD, exp));
+  return safeEqual(sig, await hmac(tokenKey(env), exp));
 }
 
 // ---------- помощники ----------
@@ -228,6 +228,7 @@ export default {
       // вход
       if (path === '/api/login' && m === 'POST') {
         if (!env.ADMIN_PASSWORD) return err(req, 'ADMIN_PASSWORD не задан в Cloudflare', 500);
+        if (!tokenKey(env)) return err(req, 'TOKEN_SECRET не задан в Cloudflare (случайная строка от 32 символов)', 503);
         const b = await req.json().catch(() => ({}));
         // защита от перебора: не более 5 неверных попыток с одного IP за 15 минут (счётчик в существующей promo_tries)
         const lwho = 'adm:' + (req.headers.get('CF-Connecting-IP') || 'x').slice(0, 45);
@@ -623,7 +624,8 @@ export default {
       if (path === '/' && m === 'GET') return json(req, { ok: true, service: 'diamond-kg-api' });
       return err(req, 'Not found', 404);
     } catch (e) {
-      return err(req, 'Ошибка сервера: ' + (e && e.message ? e.message : e), 500);
+      console.log('server error', String(e && e.stack || e).slice(0, 400));
+      return err(req, 'Ошибка сервера. Попробуйте позже.', 500);
     }
   },
   // раз в минуту опрашиваем FazerCards по заказам, которые ещё в обработке

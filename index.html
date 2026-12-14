@@ -2034,11 +2034,8 @@ let OFF_DYN = new Set();
 function packKey(p) { return p.key || p.k || (p.type === 'pass' ? p.name : p.diam + '+' + (p.bonus || 0)); }
 function isOffPack(regionKey, p) { const k = regionKey + ':' + packKey(p); return OFF_PKGS.includes(k) || OFF_DYN.has(k); }
 // Скидка дня (четверг — самый слабый день, суббота, воскресенье; время Бишкека, UTC+6) на ходовые пакеты
-const SALE = { pct: 5, rules: {
-  global: p => p.name === 'Weekly Diamond Pass' || (p.type === 'diamond' && ((p.diam === 234 && p.bonus === 23) || (p.diam === 500 && p.bonus === 500))),
-  freefire: p => ['110_diamonds', '341_diamonds', '572_diamonds'].includes(p.key),
-  pubg: p => ['60_uc', '325_uc'].includes(p.key)
-} };
+// Скидка дня отключена 14.12.2026: за 2 выходных заказов −25%, маржа −40% (правила пустые, код оставлен для возможного возврата)
+const SALE = { pct: 5, rules: {} };
 function isWeekendSale() { const d = new Date(Date.now() + 6 * 3600 * 1000).getUTCDay(); return d === 0 || d === 4 || d === 6; }
 // PROMO: скидки акции вслед за FazerCards ({ 'region|пак': цена }), приходят с /api/availability; важнее скидки дня (не суммируются)
 let PROMO = {};

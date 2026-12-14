@@ -92,6 +92,25 @@ export async function addOfferPhoto(env, code, secret, mime, buf) {
   return { ok: true, count: cnt.c + 1 };
 }
 
+// Фото объявления владельцу в Telegram (альбом до 10 штук) перед текстом с кнопками
+async function sendOfferPhotos(env, accountId) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  try {
+    const { results } = await env.DB.prepare('SELECT mime, data FROM photos WHERE account_id = ? ORDER BY pos, id LIMIT 10').bind(accountId).all();
+    if (!results || !results.length) return;
+    const fd = new FormData();
+    fd.append('chat_id', String(env.TELEGRAM_CHAT_ID));
+    const media = [];
+    results.forEach((p, i) => {
+      const bin = Uint8Array.from(atob(p.data), c => c.charCodeAt(0));
+      fd.append('f' + i, new Blob([bin], { type: p.mime }), 'photo' + i + (p.mime === 'image/png' ? '.png' : '.jpg'));
+      media.push({ type: 'photo', media: 'attach://f' + i });
+    });
+    fd.append('media', JSON.stringify(media));
+    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMediaGroup`, { method: 'POST', body: fd, signal: AbortSignal.timeout(20000) });
+  } catch (e) { /* фото не ушли: текст с кнопками всё равно придёт */ }
+}
+
 // Отправка объявления на проверку (без оплаты и чека) → владельцу с кнопками
 export async function submitOffer(env, code, secret) {
   const o = await getOffer(env, code, secret);
@@ -105,7 +124,10 @@ export async function submitOffer(env, code, secret) {
     const a = await env.DB.prepare('SELECT title, price, description FROM accounts WHERE id = ?').bind(o.account_id).first();
     const sp = o.seller_price || (a.price - markup(a.price));
     const text = `🆕 Объявление ${o.code} на проверку\n${a.title}\nПродавец хочет получить: ${sp} сом\nНаценка: +${a.price - sp} сом\nПокупатель увидит: ${a.price} сом\nПродавец: ${o.contact}${o.tg_user ? ' (' + o.tg_user + ')' : ''}\nФото: ${ph.c}. Открыть: админка → Аккаунты (скрытый).\n\n${a.description ? a.description.slice(0, 300) : ''}`;
-    await defer(env, notify(env, text, offerButtons(o.code)));
+    await defer(env, (async () => {
+      await sendOfferPhotos(env, o.account_id);
+      await notify(env, text, offerButtons(o.code));
+    })());
   }
   return { ok: true };
 }

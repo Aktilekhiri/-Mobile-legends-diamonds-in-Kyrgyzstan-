@@ -9,6 +9,7 @@ import { startFinikOrder, finikReady } from './finik.js';
 const fastReady = env => finikReady(env);
 import { publishOffer, rejectOffer, createOffer, addOfferPhoto, submitOffer, markup as sellMarkup, GAMES as SELL_GAMES } from './market.js';
 import { notify } from './notify.js';
+import { adminSetReview } from './reviews.js';
 import { financeSummary, weeklyText } from './finance.js';
 import { buildReport } from './report.js';
 import { adminSend, getBanner, setBanner } from './msgs.js';
@@ -234,7 +235,7 @@ async function adminAction(env, cq, act, id, token) {
 const ST_RU = { new: '🆕 новый', processing: '⏳ выдаётся', delivered: '✅ выдан', manual: '✋ вручную', cancelled: '❌ отказ', refunded: '↩️ возврат', refund_due: '🏦 вернуть деньги', balance: '↩️ на баланс' };
 const mb = (t, a) => ({ text: t, callback_data: 'm:' + a });
 const BACK = { inline_keyboard: [[mb('‹ Меню', 'menu')]] };
-const MAIN_KB = { inline_keyboard: [[mb('📋 Нужно действие', 'orders'), mb('🕘 Последние заказы', 'all')], [mb('📊 Сегодня', 'today'), mb('💰 Неделя и план', 'week')], [mb('🧾 Налог и Соцфонд', 'tax'), mb('🔍 Найти заказ', 'find')], [mb('📢 Баннер на сайте', 'banner')]] };
+const MAIN_KB = { inline_keyboard: [[mb('📋 Нужно действие', 'orders'), mb('🕘 Последние заказы', 'all')], [mb('📊 Сегодня', 'today'), mb('💰 Неделя и план', 'week')], [mb('🧾 Налог и Соцфонд', 'tax'), mb('🔍 Найти заказ', 'find')], [mb('⭐ Отзывы на проверке', 'reviews'), mb('📢 Баннер на сайте', 'banner')]] };
 const ownerBtns = o => {
   const b = (t, a) => ({ text: t, callback_data: a + ':' + o.id });
   const row = o.status === 'new' ? [b('✅ Выдать', 'ok'), b('❌ Отказать', 'no')] : o.status === 'manual' ? [b('✅ Выдано вручную', 'mn'), b('↩️ На баланс', 'bm'), b('❌ Отказать', 'no')] : o.status === 'refund_due' ? [b('↩️ На баланс', 'rb'), b('🏦 Деньгами', 'rq'), b('❌ Отклонить', 'rx')] : null;
@@ -245,6 +246,12 @@ async function ownerPanel(env, c, arg, say) {
   const adm = env.TELEGRAM_CHAT_ID, token = env.TELEGRAM_BOT_TOKEN;
   const card = async o => tgApi(env, 'sendMessage', { chat_id: adm, text: (ownerLine(o) + '\nID ' + o.player_id + (o.server_id && o.server_id !== '-' ? ' (' + o.server_id + ')' : '') + '\n' + o.method).slice(0, 900), reply_markup: ownerBtns(o) }, 10000, token);
   if (c === 'start' || c === 'menu') { await say('🛠 Админка Diamond.kg\nВыберите, что нужно. Под каждым заказом будут кнопки действий.\n\nЧтобы написать клиенту, ответьте реплаем на сообщение «💬 DK…».', MAIN_KB); return; }
+  if (c === 'reviews') {
+    const rows = ((await env.DB.prepare("SELECT id, rating, text, name, order_id FROM reviews WHERE status = 'pending' ORDER BY created_at DESC LIMIT 10").all().catch(() => ({ results: [] }))).results) || [];
+    if (!rows.length) { await say('Отзывов на проверке нет ✅'); return; }
+    for (const r of rows) await tgApi(env, 'sendMessage', { chat_id: adm, text: `⭐ ${r.rating}/5 (заказ ${r.order_id})\n«${String(r.text).slice(0, 500)}»\n— ${r.name}`, reply_markup: { inline_keyboard: [[{ text: '✅ Одобрить', callback_data: 'rv:ap:' + r.id }, { text: '🙈 Скрыть', callback_data: 'rv:hd:' + r.id }], BACK.inline_keyboard[0]] } }, 10000, token);
+    return;
+  }
   if (c === 'find') { await say('Отправьте номер заказа командой, например:\n/order DK-2141'); return; }
   if (c === 'banner') { const cur = await getBanner(env); await say((cur.text ? 'Сейчас на сайте: ' + cur.text + '\n\nУбрать: /banner off' : 'Баннера нет.') + '\n\nЗадать: /banner Текст'); return; }
   if (c === 'orders') {
@@ -293,7 +300,15 @@ export async function handleOrdersBotUpdate(env, u) {
     if (u && u.message) { await ordersBotMessage(env, u.message); return; }
     const cq = u && u.callback_query; if (!cq) return;
     const token = env.TELEGRAM_BOT_TOKEN, adm = String(env.TELEGRAM_CHAT_ID || '');
-    const mm = String(cq.data || '').match(/^m:(menu|orders|all|today|week|tax|banner|find)$/);
+    const rv = String(cq.data || '').match(/^rv:(ap|hd):(RV[A-Z0-9]{4,20})$/);
+    if (rv) {
+      if (!adm || String(cq.from.id) !== adm) { await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id }, 10000, token); return; }
+      const r = await adminSetReview(env, rv[2], rv[1] === 'ap' ? 'approve' : 'hide');
+      await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: r.error || (rv[1] === 'ap' ? 'Одобрен' : 'Скрыт') }, 10000, token);
+      if (!r.error && cq.message) await tgApi(env, 'editMessageText', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: ((cq.message.text || '') + (rv[1] === 'ap' ? '\n\n✅ Одобрен, виден на сайте' : '\n\n🙈 Скрыт')).slice(0, 3900), reply_markup: { inline_keyboard: [] } }, 10000, token);
+      return;
+    }
+    const mm = String(cq.data || '').match(/^m:(menu|orders|all|today|week|tax|banner|find|reviews)$/);
     if (mm) {
       if (!adm || String(cq.from.id) !== adm) { await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id }, 10000, token); return; }
       await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id }, 10000, token);

@@ -49,7 +49,7 @@ export async function submitReview(env, orderId, b, userId) {
     if (/UNIQUE/i.test(String(e && e.message))) return { error: 'Отзыв на этот заказ уже оставлен', status: 409 };
     throw e;
   }
-  await notify(env, `⭐ Новый отзыв ${rating}/5 (заказ ${o.id}, ${GAME_TITLE[gameOf(o.region)] || o.region})\n«${text.slice(0, 300)}»\n— ${name}\nОдобрите или скройте в админке → Отзывы.`);
+  await notify(env, `⭐ Новый отзыв ${rating}/5 (заказ ${o.id}, ${GAME_TITLE[gameOf(o.region)] || o.region})\n«${text.slice(0, 300)}»\n— ${name}\nОдобрить отзыв на сайте?`, { inline_keyboard: [[{ text: '✅ Одобрить', callback_data: 'rv:ap:' + id }, { text: '🙈 Скрыть', callback_data: 'rv:hd:' + id }]] });
   return { ok: true, id };
 }
 

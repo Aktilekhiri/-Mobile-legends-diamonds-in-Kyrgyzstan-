@@ -1,0 +1,37 @@
+/* Микро-анимации (fx.js). Только transition: их можно прервать на полпути (отмена, повторный клик). Отключаются настройкой «уменьшить анимацию» (theme.css). */
+/* 01 нажатие */
+.btn-primary,.btn-wa,.btn-secondary,.btn-tg,.cat-tab,.pkg-tab,.pkg-card,.game-card{transition:transform .16s cubic-bezier(.3,.7,.4,1.2),background .15s,color .15s,border-color .18s,box-shadow .2s}
+.btn-primary:active,.btn-wa:active,.btn-secondary:active,.btn-tg:active,.cat-tab:active,.pkg-tab:active,.pkg-card:active,.game-card:active{transform:scale(.96)}
+/* 02 индикатор вкладок */
+.cat-tabs,.pkg-tabs{position:relative}
+.cat-tab,.pkg-tab{position:relative;z-index:1}
+.fx-ind{position:absolute;z-index:0;border-radius:12px;pointer-events:none;transition:transform .32s cubic-bezier(.3,.8,.3,1),width .32s cubic-bezier(.3,.8,.3,1),height .32s}
+.cat-tabs .fx-ind{background:#fff;box-shadow:0 1px 4px rgba(20,30,60,.18)}
+.pkg-tabs .fx-ind{background:var(--btn-solid,#0f1b2d);border-radius:999px}
+.fx-on .on{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+/* 09 направление слайда */
+.fx-slide{transition:transform .3s cubic-bezier(.3,.8,.3,1),opacity .3s}
+.fx-from-r{transform:translateX(28px);opacity:0}.fx-from-l{transform:translateX(-28px);opacity:0}
+/* 04 раскрытие карточек (вопросы) */
+.faq-a{display:block!important;max-height:0;opacity:0;padding-bottom:0;border-top-color:transparent;overflow:hidden;visibility:hidden;transition:max-height .32s ease,opacity .25s,padding .25s,border-color .25s,visibility 0s .32s}
+.faq-a.open{max-height:40em;opacity:1;padding-bottom:15px;border-top-color:var(--border);visibility:visible;transition:max-height .32s ease,opacity .25s,padding .25s,border-color .25s,visibility 0s}
+/* 06 подсветка за мышкой, 05 магнит */
+@media (hover:hover) and (pointer:fine){
+  .game-card,.pkg-card{position:relative}
+  .game-card::after,.pkg-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(160px circle at var(--mx,50%) var(--my,50%),rgba(255,200,60,.2),transparent 70%)}
+  .game-card:hover::after,.pkg-card:hover::after{opacity:1}
+  .fx-mag{transition:transform .25s cubic-bezier(.3,.8,.3,1)}
+}
+/* 07 морфинг иконки меню: три полоски в крестик */
+.hamburger span{transition:transform .28s cubic-bezier(.3,.8,.3,1),opacity .2s}
+.hamburger.is-open span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.hamburger.is-open span:nth-child(2){opacity:0}
+.hamburger.is-open span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+/* 08 расширяющаяся кнопка: чат-кнопка раскрывается в подпись */
+#dkc-fab{width:56px;border-radius:28px;overflow:hidden;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:0;transition:width .3s cubic-bezier(.3,.8,.3,1),gap .3s,transform .16s}
+#dkc-fab::after{content:attr(data-label);font:700 .9rem Nunito,sans-serif;max-width:0;opacity:0;transition:max-width .3s,opacity .2s}
+@media (hover:hover){#dkc-fab:hover,#dkc-fab:focus-visible{width:150px;gap:8px}#dkc-fab:hover::after,#dkc-fab:focus-visible::after{max-width:90px;opacity:1}}
+/* 13 отмена (тост с кнопкой) */
+.fx-toast{position:fixed;left:50%;bottom:92px;z-index:400;display:flex;gap:14px;align-items:center;background:#101828;color:#fff;padding:12px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.3);transform:translate(-50%,24px);opacity:0;pointer-events:none;transition:transform .3s cubic-bezier(.3,.8,.3,1),opacity .25s}
+.fx-toast.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.fx-toast button{background:none;border:0;color:#ffc83c;font:800 .95rem Nunito,sans-serif;cursor:pointer;min-height:44px;padding:0 6px}

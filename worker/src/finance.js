@@ -11,7 +11,8 @@ export const TAX_FROM = FIN_START_MS;   // налог 2% считаем со д�
 export const TAX_PCT = 0.02;           // единый налог ИП: 2% от всей выручки за вычетом возвратов (комиссии Finik и закупка не вычитаются), раз в 3 месяца
 const taxOf = (rev, ts) => (ts < TAX_FROM ? 0 : Math.round(Math.max(0, rev) * TAX_PCT));
 export const SOCIAL_MONTH = 1257;      // взнос в Соцфонд в месяц, сом (по полису ЭПП от 19.11.2026)
-export const SOCIAL_PAID_UNTIL = Date.UTC(2026, 11, 1) - TZ;   // ноябрь 2026 уже оплачен (1257 сом, 19.11.2026): откладывать на Соцфонд начинаем с декабря
+export const SOCIAL_PAID_IDX = 2026 * 12 + 11;   // оплачено по декабрь 2026 включительно (1257 сом, 16.12.2026)
+export const SOCIAL_PAID_UNTIL = Date.UTC(2027, 0, 1) - TZ;   // ноябрь 2026 уже оплачен (1257 сом, 19.11.2026): откладывать на Соцфонд начинаем с декабря
 const socialOf = ws => (ws + 3 * DAY < SOCIAL_PAID_UNTIL ? 0 : SOCIAL_WEEK);
 export const SOCIAL_WEEK = Math.round(SOCIAL_MONTH * 12 / 52); // недельная доля взноса
 export const MIN_BALANCE_USD = 116;    // не опускаем баланс FazerCards ниже (запас на ~4 дня)
@@ -98,7 +99,7 @@ export async function financeSummary(env, nowMs = Date.now()) {
     taxBase(env, quarterStart, dayEnd), taxBase(env, weekStart, dayEnd), taxBase(env, lastWeekStart, weekStart),
   ]);
   // ближайший взнос в Соцфонд: ноябрь 2026 оплачен, дальше каждый месяц до 20 числа
-  const nextIdx = Math.max(2026 * 12 + 11, y * 12 + m + (d > 20 ? 1 : 0));
+  const nextIdx = Math.max(SOCIAL_PAID_IDX + 1, y * 12 + m + (d > 20 ? 1 : 0));
   const socNext = { amount: SOCIAL_MONTH, month: nextIdx % 12, year: Math.floor(nextIdx / 12), due: `20.${pad(nextIdx % 12 + 1)}.${Math.floor(nextIdx / 12)}` };
   // прозрачная таблица по неделям (с понедельника): выручка, комиссия Finik, закупка, налог, Соцфонд, чистая прибыль
   const startLocal = new Date(FIN_START_MS + TZ), sdow = (startLocal.getUTCDay() + 6) % 7;
@@ -115,7 +116,7 @@ export async function financeSummary(env, nowMs = Date.now()) {
     rate: USD_KGS, balance_usd: balance, balance_kgs: balance == null ? null : Math.round(balance * USD_KGS),
     spend_per_day_usd: Number((spend7 / 7).toFixed(2)), days_left: spend7 > 0 && balance != null ? Number((balance / (spend7 / 7)).toFixed(1)) : null,
     weeks, today, week: thisWeek, last_week: lastWeek, month, all,
-    quarter: { ...quarter, finik: qBase, tax: taxOf(qBase.base, Date.now()), period: '5 ноября 2026 – январь 2027', due: '20.01.2027', social_paid: { amount: 1257, month: 'ноябрь 2026', date: '19.11.2026' }, social_next: socNext },
+    quarter: { ...quarter, finik: qBase, tax: taxOf(qBase.base, Date.now()), period: '5 ноября 2026 – январь 2027', due: '20.01.2027', social_paid: { amount: 1257, month: 'декабрь 2026', date: '16.12.2026' }, social_next: socNext },
     plan_week: plan({ ...thisWeek, base: wBase.base, social: socialOf(weekStart), cost_usd: Math.max(thisWeek.cost_usd + thisWeek.promo_usd, spend7) }, balance),
     plan_last: plan({ ...lastWeek, base: lwBase.base, social: socialOf(lastWeekStart), cost_usd: Math.max(lastWeek.cost_usd + lastWeek.promo_usd, spend7) }, balance),
     constants: { tax_pct: Date.now() < TAX_FROM ? 0 : TAX_PCT, social_month: SOCIAL_MONTH, reserve_pct: RESERVE_PCT, min_balance_usd: MIN_BALANCE_USD, min_deposit_usd: MIN_DEPOSIT_USD },
@@ -156,7 +157,7 @@ export async function maybeRemindTaxes(env, nowMs = Date.now()) {
   if (local.getUTCHours() < 10) return;
   const y = local.getUTCFullYear(), m = local.getUTCMonth(), d = local.getUTCDate();
   const todo = [];
-  if ([13, 19, 20].includes(d) && !(y === 2026 && m === 10)) todo.push({ k: `soc-${y}-${pad(m + 1)}-${d}`, t: `🧾 Соцфонд: взнос ${fmt(SOCIAL_MONTH)} сом нужно оплатить до 20 числа${d === 20 ? ' (сегодня последний день)' : d === 19 ? ' (завтра последний день)' : ''}.` });
+  if ([13, 19, 20].includes(d) && y * 12 + m > SOCIAL_PAID_IDX) todo.push({ k: `soc-${y}-${pad(m + 1)}-${d}`, t: `🧾 Соцфонд: взнос ${fmt(SOCIAL_MONTH)} сом нужно оплатить до 20 числа${d === 20 ? ' (сегодня последний день)' : d === 19 ? ' (завтра последний день)' : ''}.` });
   if (y === 2027 && m === 0 && [10, 15, 18].includes(d)) {   // первый налоговый период: ноябрь 2026 – январь 2027, срок до 20 января
     const q = await sums(env, TAX_FROM, nowMs), tax = Math.round(Math.max(0, q.rev) * TAX_PCT);
     todo.push({ k: `tax-first-${d}`, t: `🧾 Налог за ноябрь–январь: ${fmt(tax)} сом (2% с выручки ${fmt(q.rev)} сом, возвраты уже вычтены). Оплатить и сдать документы до 20 января. Выгрузку и справку возвратов можно подготовить через Claude.` });

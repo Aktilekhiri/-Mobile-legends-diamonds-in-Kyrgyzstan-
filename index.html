@@ -118,6 +118,14 @@
   .nav-logo .hl { color: var(--gold); }
   .games-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;max-width:960px;margin:0 auto}
   .game-card{display:block;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;text-decoration:none;color:var(--white);transition:transform .18s,border-color .18s}
+  .game-card.soon p{color:var(--gold)}
+  .wish-dlg{max-width:420px;width:calc(100% - 32px);border:1px solid var(--border);border-radius:16px;background:var(--card);color:var(--white);padding:20px}
+  .wish-dlg::backdrop{background:rgba(0,0,0,.6)}
+  .wish-dlg h3{margin:0 0 6px}.wish-dlg p{margin:0 0 12px;color:var(--muted,#9aa)}
+  .wish-dlg textarea{width:100%;min-height:70px;border-radius:10px;border:1px solid var(--border);background:transparent;color:inherit;padding:10px;font:inherit;box-sizing:border-box}
+  .wish-dlg .wb{display:flex;gap:8px;margin-top:10px}.wish-dlg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--border);background:transparent;color:inherit;font:inherit;cursor:pointer}
+  .wish-dlg button.go{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
+  .wish-dlg .wc{border-top:1px solid var(--border);padding:8px 0;font-size:.92rem}
   .game-card:hover{transform:translateY(-3px);border-color:rgba(255,200,60,.55)}
   .game-card .gc-i{font-size:1.8rem;line-height:0}.game-card .gc-i img{width:56px;height:56px;border-radius:14px;object-fit:cover;box-shadow:0 2px 8px rgba(20,30,60,.18);display:block}.ttl-ic{width:34px;height:34px;border-radius:9px;vertical-align:-9px;margin-right:8px;object-fit:cover}.game-card h3{font-size:1.05rem;margin:6px 0 2px}.game-card p{font-size:.85rem;color:var(--muted)}
   .nav-links {
@@ -1532,6 +1540,7 @@
       <a class="game-card" data-g="nintendo" href="/nintendo-eshop-kyrgyzstan/"><div class="gc-i"><img src="/img/games/nintendo.webp" width="56" height="56" alt="Nintendo eShop Card" loading="lazy" decoding="async"></div><h3>Nintendo eShop Card</h3><p>Карты США</p></a>
       <a class="game-card" data-g="valorant" href="/valorant-vp-kyrgyzstan/"><div class="gc-i"><img src="/img/games/valorant.webp" width="56" height="56" alt="Valorant VP" loading="lazy" decoding="async"></div><h3>Valorant VP</h3><p>Коды VP, регион RU</p></a>
       <a class="game-card" data-g="fortnite" href="/fortnite-gift-card-kyrgyzstan/"><div class="gc-i"><img src="/img/games/fortnite.webp" width="56" height="56" alt="Fortnite Gift Card" loading="lazy" decoding="async"></div><h3>Fortnite Gift Card</h3><p>Карты региона ЕС</p></a>
+      <a class="game-card soon" href="#soon-madout2" id="soonCard"><div class="gc-i"><img src="/img/games/madout2.webp" width="56" height="56" alt="Madout 2" loading="lazy" decoding="async"></div><h3>Madout 2</h3><p>Скоро</p></a>
     </div></section>
   <section id="payways"><div class="sec-label">Оплата</div><div class="sec-divider"></div><h2 class="sec-title">Способы <em>оплаты</em></h2><p class="pw-sub">Платите в сомах по QR из приложения своего банка. <a href="/delivery/">Как проходит оплата</a></p><div class="pw-box"><div class="pw-head"><b>Кыргызстан</b><span>валюта: сом</span></div><div class="pw-grid"><div class="pw-t mb"><img src="/img/pay/mbank.webp" width="44" height="44" alt="" loading="lazy"><b>MBANK</b></div><div class="pw-t ob"><img src="/img/pay/obank.webp" width="44" height="44" alt="" loading="lazy"><b>O!Bank</b></div><div class="pw-t bk"><img src="/img/pay/bakai.webp" width="44" height="44" alt="" loading="lazy"><b>Бакай</b></div><div class="pw-t any"><img src="/img/pay/qr.webp" width="44" height="44" alt="" loading="lazy"><b>и любой банк КР</b></div></div></div></section>
   <section><div class="sec-label">Доверие</div><div class="sec-divider"></div><h2 class="sec-title">Почему нам <em>доверяют</em></h2><div class="trust-grid"><div class="trust-card reveal reveal-delay-2"><div class="trust-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>24/7 без выходных</h3><p>Заказы принимаем и выдаём в любое время.</p></div><div class="trust-card reveal reveal-delay-3"><div class="trust-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><h3>Без пароля</h3><p>Только ID игрока.</p></div><div class="trust-card reveal reveal-delay-4"><div class="trust-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>Гарантия возврата</h3><p>Вернём деньги при ошибке.</p></div></div></section>
@@ -4395,6 +4404,17 @@ async function loadRepeat() {
   } catch (e) { /* без блока */ }
 }
 document.addEventListener('DOMContentLoaded', loadRepeat);
+</script>
+<dialog class="wish-dlg" id="wishDlg"><h3>Madout 2 скоро</h3><p id="wishInfo">Пока этой игры нет в магазине. Если вам нужен донат в Madout 2, нажмите «Хочу»: когда желающих будет много, мы найдём поставщика.</p><textarea id="wishText" maxlength="200" placeholder="Что вам нужно в Madout 2? (необязательно)"></textarea><div class="wb"><button type="button" id="wishNo">Закрыть</button><button type="button" class="go" id="wishGo">Хочу</button></div><div id="wishList"></div></dialog>
+<script>
+(function(){var G='madout2',c=document.getElementById('soonCard');if(!c)return;var d=document.getElementById('wishDlg'),info=document.getElementById('wishInfo'),go=document.getElementById('wishGo'),list=document.getElementById('wishList');
+function base(){return String(window.DK_API||'').replace(/\/+$/,'')}
+function esc(t){var e=document.createElement('div');e.textContent=t;return e.innerHTML}
+function show(r){if(!r||r.error)return;info.textContent='Желающих: '+r.count+(r.mine?'. Ваш голос учтён, спасибо!':'. Нажмите «Хочу», чтобы поддержать.');go.disabled=!!r.mine;list.innerHTML=(r.comments||[]).map(function(x){return '<div class="wc">'+esc(x.comment)+'</div>'}).join('')}
+function load(){if(!base())return;fetch(base()+'/api/wish/'+G).then(function(r){return r.json()}).then(show).catch(function(){})}
+c.addEventListener('click',function(e){e.preventDefault();if(d.showModal)d.showModal();load()});
+document.getElementById('wishNo').onclick=function(){d.close()};
+go.onclick=function(){if(!base())return;go.disabled=true;fetch(base()+'/api/wish/'+G,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({comment:document.getElementById('wishText').value})}).then(function(r){return r.json()}).then(function(r){if(r&&!r.error){show(r);document.getElementById('wishText').value=''}else go.disabled=false}).catch(function(){go.disabled=false})}})();
 </script>
 </body>
 </html>

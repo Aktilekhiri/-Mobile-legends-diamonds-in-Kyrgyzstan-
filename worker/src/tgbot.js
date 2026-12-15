@@ -1,5 +1,6 @@
 // Telegram-магазин: заказ внутри бота (@diamond_kg_bot). Те же заказы, админка и автовыдача FazerCards, что и на сайте.
 // Клиент: игра → пакет → ID → проверка → банк → чек (фото). Админ: кнопки «Подтвердить / Отказать» под чеком.
+import { setWishComment } from './wish.js';
 import { SHOP } from './shop_data.js';
 import { tgApi, send, esc } from './tgapi.js';
 import { createOrder, saveReceipt, confirmOrder, markManualDone, cancelOrder, alertText } from './orders.js';
@@ -306,6 +307,14 @@ export async function handleOrdersBotUpdate(env, u) {
       const r = await adminSetReview(env, rv[2], rv[1] === 'ap' ? 'approve' : 'hide');
       await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: r.error || (rv[1] === 'ap' ? 'Одобрен' : 'Скрыт') }, 10000, token);
       if (!r.error && cq.message) await tgApi(env, 'editMessageText', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: ((cq.message.text || '') + (rv[1] === 'ap' ? '\n\n✅ Одобрен, виден на сайте' : '\n\n🙈 Скрыт')).slice(0, 3900), reply_markup: { inline_keyboard: [] } }, 10000, token);
+      return;
+    }
+    const wc = String(cq.data || '').match(/^w(a|h):(\d{1,9})$/);
+    if (wc) {
+      if (!adm || String(cq.from.id) !== adm) { await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id }, 10000, token); return; }
+      const r = await setWishComment(env, Number(wc[2]), wc[1] === 'a');
+      await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: r.error || (wc[1] === 'a' ? 'Показан' : 'Скрыт') }, 10000, token);
+      if (!r.error && cq.message) await tgApi(env, 'editMessageText', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: (cq.message.text || '') + (wc[1] === 'a' ? '\n\n✅ Виден на сайте' : '\n\n🙈 Скрыт') }, 10000, token);
       return;
     }
     const mm = String(cq.data || '').match(/^m:(menu|orders|all|today|week|tax|banner|find|reviews)$/);

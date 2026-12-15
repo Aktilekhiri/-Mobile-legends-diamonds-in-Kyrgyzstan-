@@ -28,6 +28,7 @@ import { aiChat, aiReady } from './aichat.js';
 import { SHOP } from './shop_data.js';
 import { syncAvailability, offKeys, adminAvailability, adminForceOn, getPromo } from './avail.js';
 import { postComment, listComments, adminListComments, adminSetComment, deleteAccountComments } from './acomments.js';
+import { wishInfo, addWish } from './wish.js';
 import { hasReview, submitReview, listPublicReviews, adminListReviews, adminSetReview, reactToReview, adminReplyReview, reviewBonusInfo } from './reviews.js';
 import { createOrder, saveReceipt, notifyWithoutReceipt, getReceipt, getOrderPublic, listOrders, countActionable, confirmOrder, refreshOrder, markRefunded, refundToBalance, markManualDone, cancelOrder, blacklistOrder, listBlacklist, addBlacklist, removeBlacklist, pollProcessing, handleWebhook, listRecentDeliveries, requestRefund } from './orders.js';
 
@@ -345,6 +346,12 @@ export default {
       if (mm && m === 'POST') {
         const b = await req.json().catch(() => ({}));
         const r = await reactToReview(env, req.headers.get('CF-Connecting-IP') || 'anon', mm[1], b);
+        return r.error ? err(req, r.error, r.status || 400) : json(req, r);
+      }
+      mm = path.match(/^\/api\/wish\/([a-z0-9]{3,20})$/);
+      if (mm) {
+        const ip = req.headers.get('CF-Connecting-IP') || 'anon', ua = (req.headers.get('User-Agent') || '').slice(0, 120);
+        const r = m === 'POST' ? await addWish(env, mm[1], ip, ua, await req.json().catch(() => ({}))) : await wishInfo(env, mm[1], ip, ua);
         return r.error ? err(req, r.error, r.status || 400) : json(req, r);
       }
       if (path === '/api/reviews' && m === 'GET') {

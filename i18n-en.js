@@ -361,6 +361,8 @@ window.DK_I18N_EN = {
 "Выданный код вернуть нельзя, поэтому проверьте номинал перед оплатой": "A delivered code cannot be returned, so check the denomination before paying",
 "Выдача за 1–5 минут": "Delivery in 1–5 minutes",
 "Выйти": "Sign out",
+"Выходим…": "Signing out…",
+"✓ Вы вышли из аккаунта": "✓ You have signed out",
 "Выполнен": "Completed",
 "Гайды": "Guides",
 "Гарантия возврата": "Money-back guarantee",

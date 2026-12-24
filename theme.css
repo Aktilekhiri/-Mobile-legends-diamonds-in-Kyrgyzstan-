@@ -1158,3 +1158,11 @@ body.v2 .trust-icon svg,body.v2 .ficon svg{width:24px;height:24px}
 .pkg-card.sale{border-color:#FFC93C!important;box-shadow:0 0 0 1px rgba(255,201,60,.45),0 8px 22px rgba(255,201,60,.25)}
 .pkg-badge{position:absolute;top:8px;left:8px;z-index:3;padding:3px 11px;border-radius:999px;background:linear-gradient(135deg,#FFD25E,#FF9F1C);color:#2A1600;font-size:.74rem;font-weight:800;box-shadow:0 3px 10px rgba(255,159,28,.4);white-space:nowrap}
 .pkg-sale{font-size:.7rem;font-weight:800;color:var(--gold,#e8a317);margin-top:2px}
+
+.ac-out,.btn-secondary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.ac-out:active{transform:scale(.95)}
+.ac-out.busy,.btn-secondary.busy{pointer-events:none;opacity:.75}
+.ac-out.busy::before,.btn-secondary.busy::before{content:"";display:inline-block;width:.8em;height:.8em;margin-right:.45em;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dkspin .6s linear infinite}
+@keyframes dkspin{to{transform:rotate(360deg)}}
+#dkBye{position:fixed;left:50%;bottom:90px;z-index:9999;transform:translate(-50%,24px);opacity:0;pointer-events:none;background:#16a34a;color:#fff;font:700 .95rem Nunito,sans-serif;padding:12px 20px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:opacity .25s,transform .25s}
+#dkBye.on{opacity:1;transform:translate(-50%,0)}

@@ -1335,7 +1335,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=145">
+<link rel="stylesheet" href="theme.css?v=146">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -1435,7 +1435,7 @@
         <button type="button" class="btn-secondary btn-full" id="acTg" onclick="linkTgFromAuth()" style="margin-top:10px">Привязать Telegram</button>
         <p id="acMsg" class="auth-msg" role="status"></p>
       </div>
-      <button type="button" class="btn-secondary btn-full" onclick="logout()">Выйти</button>
+      <button type="button" class="btn-secondary btn-full" onclick="logout(event)">Выйти</button>
     </div>
     <div class="auth-links">
       <button type="button" onclick="closeAuthModal();showPage('support')">💬 Поддержка</button>
@@ -1557,7 +1557,7 @@
 <div class="page" id="page-account">
   <div class="page-header" style="padding:30px 5% 14px;"><h1>👤 Кабинет</h1><p>Баланс, заказы и операции на одном экране</p></div>
   <div class="ac-wrap">
-    <div class="ac-prof"><img id="acAvatar" alt="" width="44" height="44" referrerpolicy="no-referrer"><div><strong id="acName"></strong><div id="acEmail" class="ac-mail"></div></div><button type="button" class="ac-out" onclick="logout()">Выйти</button></div>
+    <div class="ac-prof"><img id="acAvatar" alt="" width="44" height="44" referrerpolicy="no-referrer"><div><strong id="acName"></strong><div id="acEmail" class="ac-mail"></div></div><button type="button" class="ac-out" onclick="logout(event)">Выйти</button></div>
     <div class="wal ac-card" id="walBox">
       <div class="ac-lab">Баланс diamond.kg</div>
       <div class="ac-bal"><b id="walBal">…</b></div>
@@ -3652,11 +3652,26 @@ function closeAuthModal() {
   loginPick = null;
   document.getElementById('authModal').style.display = 'none';
 }
-function logout() {
-  try { localStorage.removeItem('dk_user'); if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (e) {}
-  updateUserUI();
-  closeAuthModal();
-  if (document.getElementById('page-orders').classList.contains('active')) renderOrders();
+function dkBye(t) {
+  let el = document.getElementById('dkBye');
+  if (!el) { el = document.createElement('div'); el.id = 'dkBye'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.textContent = t; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600);
+}
+let loggingOut = false;
+function logout(ev) {
+  if (loggingOut) return;
+  loggingOut = true;
+  const btn = ev && ev.currentTarget, old = btn ? btn.textContent : ''; if (btn) { btn.classList.add('busy'); btn.textContent = 'Выходим…'; }
+  setTimeout(() => {
+    try { localStorage.removeItem('dk_user'); if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (e) {}
+    updateUserUI();
+    closeAuthModal();
+    if (document.getElementById('page-account').classList.contains('active') || document.getElementById('page-orders').classList.contains('active')) showPage('home');
+    if (btn) { btn.classList.remove('busy'); btn.textContent = old; }
+    loggingOut = false;
+    dkBye('✓ Вы вышли из аккаунта');
+  }, 450);
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAuthModal(); });
 

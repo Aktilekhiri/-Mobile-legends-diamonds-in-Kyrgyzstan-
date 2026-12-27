@@ -28,6 +28,7 @@ import { aiChat, aiReady } from './aichat.js';
 import { SHOP } from './shop_data.js';
 import { syncAvailability, offKeys, adminAvailability, adminForceOn, getPromo } from './avail.js';
 import { postComment, listComments, adminListComments, adminSetComment, deleteAccountComments } from './acomments.js';
+import { isBlockedIp } from './blocklist.js';
 import { wishInfo, addWish } from './wish.js';
 import { hasReview, submitReview, listPublicReviews, adminListReviews, adminSetReview, reactToReview, adminReplyReview, reviewBonusInfo } from './reviews.js';
 import { createOrder, saveReceipt, notifyWithoutReceipt, getReceipt, getOrderPublic, listOrders, countActionable, confirmOrder, refreshOrder, markRefunded, refundToBalance, markManualDone, cancelOrder, blacklistOrder, listBlacklist, addBlacklist, removeBlacklist, pollProcessing, handleWebhook, listRecentDeliveries, requestRefund } from './orders.js';
@@ -148,6 +149,8 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
     const m = req.method;
     if (m === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+    // блокировка IP (сканеры/атаки): список пуст, пока не добавлен явно через blockIp()
+    if (await isBlockedIp(env, req.headers.get('CF-Connecting-IP') || '')) return new Response('Forbidden', { status: 403, headers: cors(req) });
     // АВАРИЙНОЕ ОТКЛЮЧЕНИЕ (инцидент 13.12.2026): всё API закрыто, кроме вебхуков оплаты/поставщика/Telegram. Открыть: переменная SITE_ON=1 в Cloudflare.
     if (String(env0.SITE_ON || '') !== '1' && path.startsWith('/api') && !/^\/api\/(finik\/webhook|fz\/webhook|tg\/)/.test(path)) {
       return new Response(JSON.stringify({ error: 'Сайт временно на техническом обслуживании. Скоро вернёмся.' }), { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': '1800', ...cors(req) } });

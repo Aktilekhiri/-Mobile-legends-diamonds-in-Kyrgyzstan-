@@ -1252,6 +1252,10 @@ window.DK_I18N_EN = {
 "🔥 Скидка дня −": "🔥 Deal of the day −",
 "🙏 Спасибо за отзыв! Он появится на сайте после проверки.": "🙏 Thank you for the review! It will appear on the site after moderation.",
 "🛒 Купить аккаунт": "🛒 Buy an account",
-"🛡 код сразу на странице заказа": "🛡 the code appears right on the order page"
+"🛡 код сразу на странице заказа": "🛡 the code appears right on the order page",
+"Как купить и активировать": "How to buy and activate",
+"Код выдаётся сразу после оплаты. Активируется на roblox.com/redeem — войдите в свой аккаунт Roblox и введите код, ник не нужен.": "The code is issued right after payment. Activate it at roblox.com/redeem — log in to your Roblox account and enter the code, no username needed.",
+"Смотреть видео: как купить и активировать": "Watch the video: how to buy and activate",
+"Смотреть видео: как купить и активировать Robux": "Watch the video: how to buy and activate Robux"
 }
 };

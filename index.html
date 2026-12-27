@@ -2498,10 +2498,14 @@ function starsCustomPick() {
 function lvVideoCard() {
   return '<div class="lv-vid"><button type="button" class="lv-poster" aria-label="Смотреть видео про наборы уровня" onclick="openLvVideo()"><img src="/img/hints/ff_levelup_poster.jpg?v=1" width="160" height="284" alt="" loading="lazy"><span class="lv-play" aria-hidden="true">▶</span></button><div class="lv-tx"><b>Что это за наборы</b><p>Это раздел «Наборы повышения ур.» в самой игре, а не Booyah Pass. Каждый уровень покупается отдельно и только один раз, и только если он доступен на вашем аккаунте.</p><p class="lv-warn">Если заказ отменён из-за вашей ошибки, деньги вернутся на баланс сайта, но возврат на карту или счёт будет невозможен.</p><a href="#" onclick="openLvVideo();return false">Смотреть видео: что это и как купить</a></div></div>';
 }
-function openLvVideo() {
+function rbVideoCard() {
+  return '<div class="lv-vid"><button type="button" class="lv-poster" aria-label="Смотреть видео: как купить и активировать Robux" onclick="openLvVideo(\'/video/roblox-redeem.mp4\',\'/img/hints/roblox_redeem_poster.jpg?v=1\')"><img src="/img/hints/roblox_redeem_poster.jpg?v=1" width="160" height="284" alt="" loading="lazy"><span class="lv-play" aria-hidden="true">▶</span></button><div class="lv-tx"><b>Как купить и активировать</b><p>Код выдаётся сразу после оплаты. Активируется на <a href="https://roblox.com/redeem" target="_blank" rel="noopener">roblox.com/redeem</a> — войдите в свой аккаунт Roblox и введите код, ник не нужен.</p><a href="#" onclick="openLvVideo(\'/video/roblox-redeem.mp4\',\'/img/hints/roblox_redeem_poster.jpg?v=1\');return false">Смотреть видео: как купить и активировать</a></div></div>';
+}
+function openLvVideo(src, poster) {
+  src = src || '/video/ff-levelup.mp4'; poster = poster || '/img/hints/ff_levelup_poster.jpg?v=1';
   let m = document.getElementById('lvVidModal');
   if (!m) { m = document.createElement('div'); m.id = 'lvVidModal'; m.className = 'lv-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.addEventListener('click', e => { if (e.target === m) closeLvVideo(); }); document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLvVideo(); }); document.body.appendChild(m); }
-  m.innerHTML = '<div class="lv-box"><button type="button" class="pn-x lv-x" aria-label="Закрыть" onclick="closeLvVideo()">✕</button><video src="/video/ff-levelup.mp4" poster="/img/hints/ff_levelup_poster.jpg?v=1" controls autoplay playsinline preload="none"></video></div>';
+  m.innerHTML = '<div class="lv-box"><button type="button" class="pn-x lv-x" aria-label="Закрыть" onclick="closeLvVideo()">✕</button><video src="' + src + '" poster="' + poster + '" controls autoplay playsinline preload="none"></video></div>';
   m.classList.add('open'); document.body.style.overflow = 'hidden';
 }
 function closeLvVideo() { const m = document.getElementById('lvVidModal'); if (!m) return; const v = m.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } m.classList.remove('open'); m.innerHTML = ''; document.body.style.overflow = ''; }
@@ -2522,7 +2526,7 @@ function renderPackages() {
   const list = [...list0.filter(p => p.sale), ...list0.filter(p => !p.sale)];   // пакеты со скидкой дня показываем первыми
   let lastType = null, lastOut = false, lastSale = false;
   const oneGroup = list.length > 0 && list.every(p => p.type === list[0].type);   // один тип пакетов: заголовок группы не нужен (например, Robux)
-  grid.innerHTML = (currentGame === 'freefire' && pkgTab === 'Наборы уровня' ? lvVideoCard() : '') + list.map(p => {
+  grid.innerHTML = (currentGame === 'freefire' && pkgTab === 'Наборы уровня' ? lvVideoCard() : currentGame === 'roblox' ? rbVideoCard() : '') + list.map(p => {
     let head = '';
     if (p.sale && !lastSale) { head = `<div class="pkg-group">🔥 Акция</div>`; lastSale = true; }
     else if (!p.sale && lastSale) { lastSale = false; lastType = null; }

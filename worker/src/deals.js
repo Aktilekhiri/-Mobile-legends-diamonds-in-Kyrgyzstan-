@@ -6,10 +6,11 @@ import { notify, defer } from './notify.js';
 import { send, esc } from './tgapi.js';
 import { decryptJson } from './crypt.js';
 import { ensureMarket } from './market.js';
+import { hit, ipNet } from './blocklist.js';
 
 const HOLD_MS = 72 * 3600 * 1000, REMIND_MS = 48 * 3600 * 1000;
 export const PAY_NUM = '+996 702 097 127', PAY_NAME = 'Актилек К.';
-const clean = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim().slice(0, n);
 const money = n => Number(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 const rand = (n, al) => { const b = new Uint8Array(n); crypto.getRandomValues(b); return [...b].map(x => al[x % al.length]).join(''); };
 function safeEq(a, b) { a = String(a); b = String(b); if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
@@ -39,12 +40,10 @@ export async function createDeal(env, who, b) {
   const a = await env.DB.prepare("SELECT id, title, price FROM accounts WHERE id = ? AND status = 'available'").bind(id).first();
   if (!a) return { error: 'Этот аккаунт уже недоступен', status: 409 };
   const o = await env.DB.prepare("SELECT code, seller_price, creds_enc FROM market_offers WHERE account_id = ? AND status = 'published'").bind(id).first();
-  if (!o || !o.creds_enc) return { error: 'Для этого аккаунта покупка через сайт недоступна, напишите нам в WhatsApp', status: 400 };
-  const act = await env.DB.prepare("SELECT code FROM market_deals WHERE account_id = ? AND status IN ('pay_check','paid','confirmed','disputed') LIMIT 1").bind(id).first();
+  if (!o || !(await decryptJson(env, o.creds_enc))) return { error: 'Для этого аккаунта покупка через сайт недоступна, напишите нам в WhatsApp', status: 400 };
+  const act = await env.DB.prepare("SELECT code FROM market_deals WHERE account_id = ? AND (status IN ('paid','confirmed','disputed') OR (status = 'pay_check' AND updated_at > ?)) LIMIT 1").bind(id, Date.now() - 86400000).first();   // «Я оплатил» без подтверждения держит аккаунт сутки, не вечно
   if (act) return { error: 'Этот аккаунт уже покупает другой человек', status: 409 };
-  const key = who.tg_chat ? ['tg_chat', who.tg_chat] : ['ip', who.ip || 'x'];
-  const c = await env.DB.prepare(`SELECT COUNT(*) AS c FROM market_deals WHERE ${key[0]} = ? AND created_at > ?`).bind(key[1], Date.now() - 3600000).first();
-  if (c && c.c >= 5) return { error: 'Слишком много попыток, попробуйте позже', status: 429 };
+  if (!(await hit(env, 'deal:' + (who.tg_chat || ipNet(who.ip)), 5, 3600000))) return { error: 'Слишком много попыток, попробуйте позже', status: 429 };
   const now = Date.now(), code = 'DL' + rand(8, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), secret = rand(20, 'abcdef0123456789');
   await env.DB.prepare('INSERT INTO market_deals (code,offer_code,account_id,secret,contact,tg_chat,ip,price,seller_price,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
     .bind(code, o.code, id, secret, contact, who.tg_chat || null, who.ip || '', a.price, o.seller_price || 0, now, now).run();
@@ -54,7 +53,8 @@ export async function createDeal(env, who, b) {
 // Что видит покупатель на странице сделки
 export async function viewDeal(env, code, secret) {
   const d = await load(env, code, secret); if (!d) return { error: 'Сделка не найдена', status: 404 };
-  const a = await env.DB.prepare('SELECT title FROM accounts WHERE id = ?').bind(d.account_id).first();
+  const a = await env.DB.prepare('SELECT title, status FROM accounts WHERE id = ?').bind(d.account_id).first();
+  if (d.status === 'wait_pay' && (!a || a.status !== 'available')) d.status = 'cancelled'; // уже продан: реквизиты не показываем
   const out = { code: d.code, status: d.status, title: a ? a.title : '', price: d.price, pay: { num: PAY_NUM, name: PAY_NAME }, payout_due_at: d.payout_due_at || 0 };
   if (['paid', 'confirmed', 'disputed'].includes(d.status)) {
     const o = await env.DB.prepare('SELECT creds_enc FROM market_offers WHERE code = ?').bind(d.offer_code).first();
@@ -70,7 +70,7 @@ export async function dealPaid(env, code, secret) {
   const r = await setStatus(env, d.code, ['wait_pay'], 'pay_check');
   if (!r.meta.changes) return { error: 'Сделка уже обработана', status: 409 };
   const a = await env.DB.prepare('SELECT title FROM accounts WHERE id = ?').bind(d.account_id).first();
-  await defer(env, notify(env, `💳 Сделка ${d.code}: покупатель нажал «Я оплатил»\n${a ? a.title : ''}\nСумма: ${money(d.price)} сом (комментарий к платежу: ${d.code})\nПокупатель: ${d.contact}\nПроверьте поступление в Mbank/O!Банк.`, dealButtons('pay', d.code)));
+  await defer(env, notify(env, `💳 Сделка ${d.code}: покупатель нажал «Я оплатил»\n${a ? a.title : ''}\nСумма: ${money(d.price)} сом (комментарий к платежу: ${d.code})\nПокупатель написал о себе: «${d.contact}»\nПроверьте поступление в Mbank/O!Банк.`, dealButtons('pay', d.code)));
   return { ok: true };
 }
 export async function dealConfirm(env, code, secret) {
@@ -119,6 +119,7 @@ export async function adminDeal(env, act, code) {
     const r = await setStatus(env, d.code, ['pay_check', 'paid', 'confirmed', 'disputed'], 'refunded');
     if (!r.meta.changes) return { error: 'Уже обработано (' + d.status + ')', status: 409 };
     await env.DB.prepare("UPDATE accounts SET status = 'hidden', updated_at = ? WHERE id = ?").bind(Date.now(), d.account_id).run();
+    await env.DB.prepare("UPDATE market_offers SET creds_enc = '', status = 'rejected', updated_at = ? WHERE code = ?").bind(Date.now(), d.offer_code).run();
     return { ok: true };
   }
   return { error: 'Неизвестное действие', status: 400 };

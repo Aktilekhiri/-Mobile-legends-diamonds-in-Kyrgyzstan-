@@ -109,6 +109,8 @@ async function runTool(env, name, a, ctx) {
       return { order: id, ...(mine ? { item: o.pkg_label, price_kgs: o.price_kgs } : {}), status: L[o.status] || o.status, minutes_since_update: Math.round((Date.now() - Number(o.updated_at || 0)) / 60000) };
     }
     if (name === 'handoff') {
+      if (ctx.handed) return { ok: true, note: 'Уже передано владельцу' };
+      ctx.handed = 1;
       ctx.actions.push({ type: 'handoff' }); // сайт покажет кнопки WhatsApp и Telegram
       await notify(env, `🙋 Чат (${ctx.order ? 'заказ ' + ctx.order.id + ', ' : ''}${ctx.channel}${ctx.tgUser ? ', ' + ctx.tgUser : ''}): ${String(a.summary || '').slice(0, 400)}${a.contact ? '\nКонтакт: ' + String(a.contact).slice(0, 80) : ''}${ctx.lastUser ? '\nПоследнее сообщение клиента: ' + ctx.lastUser.slice(0, 300) : ''}`);
       return { ok: true, note: 'Передано владельцу. В этом чате он ответить не может: предложи клиенту написать в WhatsApp ' + WA + ' или Telegram @DiamondKgSupport' };
@@ -137,12 +139,12 @@ async function runTool(env, name, a, ctx) {
   } catch (e) { console.log('ai tool error', name, String(e && e.stack || e).slice(0, 300)); return { error: 'Сбой, попробуйте ещё раз' }; }
 }
 
-async function limits(env, ip) {
+async function limits(env, ip, known) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_log (ip TEXT NOT NULL, ts INTEGER NOT NULL)').run();
   const now = Date.now();
   // проверка и запись одним запросом: иначе пачка одновременных сообщений проходит мимо лимита
   const r = await env.DB.prepare('INSERT INTO ai_log (ip, ts) SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM ai_log WHERE ip = ?1 AND ts > ?3) < ?4 AND (SELECT COUNT(*) FROM ai_log WHERE ts > ?5) < ?6')
-    .bind(ipNet(ip), now, now - 3600000, Number(env.AI_PER_HOUR || 40), now - 86400000, Number(env.AI_PER_DAY || 800)).run();
+    .bind(ipNet(ip), now, now - 3600000, Number(env.AI_PER_HOUR || 40), now - 86400000, Number(env.AI_PER_DAY || 800) * (known ? 1 : 0.7)).run();
   if (!r.meta.changes) return 'Слишком много сообщений за час. Напишите в WhatsApp ' + WA + ' или попробуйте позже.';
   if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM ai_log WHERE ts < ?').bind(now - 2 * 86400000).run();
   return '';
@@ -156,7 +158,7 @@ export async function aiChat(env, { history, ip, userId = null, channel = 'web',
     .filter(m => m.content.trim());
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return { error: 'Пустое сообщение' };
-  const lim = await limits(env, ip || 'anon'); if (lim) return { reply: lim, actions: [] };
+  const lim = await limits(env, ip || 'anon', userId || tgChat); if (lim) return { reply: lim, actions: [] };
   const ctx = { sawSummary: msgs.some(m => m.role === 'assistant' && /сом/i.test(m.content)), ip, userId, channel, sid, tgChat, tgUser, created: 0, actions: [], lastUser: msgs[msgs.length - 1].content };
   let sys = qa ? qaPrompt() : systemPrompt(env, channel);
   ctx.qa = qa;

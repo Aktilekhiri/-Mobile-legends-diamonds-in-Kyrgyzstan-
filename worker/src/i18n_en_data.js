@@ -1635,5 +1635,17 @@ export default {
 "Заказ оплачен с баланса сайта: вернём туда же. Выберите «На баланс».": "The order was paid from the site balance, so we refund it there. Choose \"To balance\".",
 "всё-таки выполнен": "was delivered after all",
 "Ранее мы вернули за него": "Earlier we refunded",
-"сом на баланс, поэтому эта сумма списана обратно. На балансе:": "KGS to your balance, so this amount was charged back. Balance:"
+"сом на баланс, поэтому эта сумма списана обратно. На балансе:": "KGS to your balance, so this amount was charged back. Balance:",
+"Комментарии закрыты. Задайте вопрос в WhatsApp или Telegram.": "Comments are closed. Ask your question on WhatsApp or Telegram.",
+"Сегодня на сайте много объявлений. Подайте через бота @diamond_kg_bot.": "There are many listings on the site today. Please submit yours via the bot @diamond_kg_bot.",
+"Объявление уже отправлено на проверку": "The listing has already been sent for review",
+"По этому клиенту есть долг": "This customer has a debt",
+"Telegram уже привязан. Чтобы сменить, напишите в поддержку.": "Telegram is already linked. To change it, contact support.",
+"Привязка невозможна. Напишите в поддержку.": "Linking is not possible. Please contact support.",
+"Заказ только что изменился, проверьте его ещё раз": "The order has just changed, please check it again",
+"Повторная оплата пополнения": "Repeated top-up payment",
+"Перенос долга": "Debt transfer",
+"Лишняя оплата · заказ": "Extra payment · order",
+"сом по заказу": "KGS for order",
+"пришла, когда он уже был закрыт. Деньги на вашем балансе:": "arrived after the order was closed. The money is on your balance:"
 };

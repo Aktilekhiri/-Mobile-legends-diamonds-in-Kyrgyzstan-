@@ -69,12 +69,16 @@ export function adminButtons(o) {
 }
 
 export function alertText(o, cat, auto, withReceipt) {
-  return `🆕 Новый заказ ${o.id}\n🎮 ${gameTitle(o.region)}\n${o.pkg_label} · ${o.price_kgs} сом${profitText(o.price_kgs, cat)} · ${o.method}\nID ${o.player_id}${o.server_id === '-' ? '' : ' (' + o.server_id + ')'}${auto ? '' : '\n⚠️ Выдача вручную (нет авто-оффера)' + marketHint(o).text}${withReceipt ? '\n📎 Чек приложен' : ''}\nПроверьте оплату и подтвердите в админке.`;
+  return `🆕 Новый заказ ${o.id}\n🎮 ${gameTitle(o.region)}\n${o.pkg_label} · ${o.price_kgs} сом${profitText(o.price_kgs, cat)} · ${o.method}\nID ${o.player_id}${o.server_id === '-' ? '' : ' (' + o.server_id + ')'}${auto ? '' : '\n⚠️ Выдача вручную (нет авто-оффера)' + marketHint(o).text}${withReceipt ? '\n📎 Чек приложен' : ''}\nПроверьте оплату и нажмите кнопку ниже.`;
 }
 
 // GET /api/recent — публично: последние выданные заказы без персональных данных (игра, пакет, время) + счётчики
+const recentCache = new Map(); // минута в памяти: запрос читает тысячи строк, частыми обращениями можно было выбрать дневной лимит базы
 export async function listRecentDeliveries(env, game = '') {
   game = String(game || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
+  if (game && game !== 'mlbb' && !GAMES[game]) return { items: [], total: 0, median_sec: 0 };
+  const hot = recentCache.get(game);
+  if (hot && Date.now() - hot.at < 60000) return hot.v;
   const cond = !game ? '' : game === 'mlbb' ? " AND region IN ('global','russia','indonesia','turkey','malaysia','philippines','singapore','brazil','usa')" : ' AND region = ?';
   const bind = game && game !== 'mlbb' ? [game] : [];
   const rows = (await env.DB.prepare("SELECT region, pkg_label, player_id, confirmed_at, finished_at FROM orders WHERE status = 'delivered' AND finished_at > 0" + cond + " ORDER BY finished_at DESC LIMIT 30").bind(...bind).all()).results || [];
@@ -88,7 +92,9 @@ export async function listRecentDeliveries(env, game = '') {
     const who = pid.length >= 6 ? pid.slice(0, 2) + '•••' + pid.slice(-2) : '';
     return { who, game: MLBB_REGIONS.includes(r.region) ? 'mlbb' : r.region, title: gameTitle(r.region), pkg: String(r.pkg_label || '').replace(/\s*\(.*\)\s*$/, ''), ago: Math.max(0, Math.round((now - r.finished_at) / 1000)), took: t >= 1 && t <= 600 ? t : 0 };
   });
-  return { items, total: total.n, median_sec: secs.length ? secs[Math.floor(secs.length / 2)] : 0 };
+  const v = { items, total: total.n, median_sec: secs.length ? secs[Math.floor(secs.length / 2)] : 0 };
+  recentCache.set(game, { at: Date.now(), v });
+  return v;
 }
 
 // POST /api/orders — публично (с сайта)
@@ -114,8 +120,8 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
     if (player.length < 5 || !server || (game && game.serverText && server.length < 3)) return { error: game ? 'Проверьте ID и сервер' : 'Проверьте ID и Zone ID' };
   }
   if (!opts.promo) {
-    const debt = await debtBlock(env, { userId, tgChat: opts.tgChat || b.tgChat || 0, player });
-    if (debt) return { error: `${debt.reason}. Пополните баланс на ${Math.abs(debt.balance)} сом, и покупки снова станут доступны.`, status: 403 };
+    const debt = await debtBlock(env, { userId, tgChat: opts.tgChat || 0, player });
+    if (debt) return { error: `${userId && debt.owner === 'g:' + userId ? debt.reason : 'По этому клиенту есть долг'}. Пополните баланс на ${Math.abs(debt.balance)} сом, и покупки снова станут доступны.`, status: 403 };
   }
   const pkg = clean(b.pkg, 60);
   const price = Math.max(0, Math.min(10000000, Math.floor(Number(b.price) || 0)));
@@ -132,8 +138,8 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
   if (!opts.promo && (OFF_PKGS.includes(region + ':' + pkg) || await isPkgOff(env, region + ':' + pkg))) return { error: 'Этот пакет временно недоступен. Выберите другой или попробуйте позже.' };
   const cat0 = catEntry(region, pkg);
   const refPack = ((SHOP.find(x => x.id === region) || { packs: [] }).packs.find(x => x.k === pkg)) || null;
-  if (!opts.promo && !cat0 && !refPack) return { error: 'Такого пакета нет. Обновите страницу и выберите пакет заново.' };
-  if (!opts.promo && await isBanned(env, userId ? 'g:' + userId : '', player)) return { error: 'Заказ невозможен. Напишите в поддержку.', status: 403 };
+  if (!opts.promo && !refPack && !(region === 'tgstars' && cat0)) return { error: 'Такого пакета нет. Обновите страницу и выберите пакет заново.' };
+  if (!opts.promo && await isBanned(env, opts.owner || (userId ? 'g:' + userId : ''), player)) return { error: 'Заказ невозможен. Напишите в поддержку.', status: 403 };
   if (!opts.promo && region === 'tgstars' && !cat0) return { error: 'Количество звёзд: от 50 до 10 000' };
   if (!opts.promo && region === 'tgstars' && /^[1-9]\d{1,4}$/.test(pkg) && price < starsPrice(Number(pkg))) return { error: 'Цена изменилась, обновите страницу' };
   // нижняя граница суммы: по себестоимости; если её нет (ручной пак), по цене конкурента, иначе 20 сом
@@ -155,8 +161,8 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
 
   // защита от спама: не более 8 заказов с одного IP за час
   if (ip) {
-    const r = await env.DB.prepare('SELECT COUNT(*) AS c FROM orders WHERE ip = ? AND created_at > ?').bind(ip, Date.now() - 3600000).first();
-    if (r && r.c >= 8) return { error: 'Слишком много заказов, попробуйте позже', status: 429 };
+    const r = await env.DB.prepare('SELECT COUNT(*) AS c, COALESCE(SUM(user_id = ?),0) AS u FROM orders WHERE (ip = ? OR user_id = ?) AND created_at > ?').bind(userId, ip, userId, Date.now() - 3600000).first();
+    if (r && (r.u >= 8 || r.c >= 60)) return { error: 'Слишком много заказов, попробуйте позже', status: 429 };
   }
   // защита от дублей: повторное «Оплатить» с тем же аккаунтом, пакетом и суммой за 30 минут возвращает прежний неоплаченный заказ
   if (!opts.promo && clean(b.method, 30) !== 'Баланс') {
@@ -164,7 +170,7 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
       const method = clean(b.method, 30);
       const who = userId ? ['user_id = ?', String(userId)] : ip ? ['ip = ?', ip] : null;
       const dup = who && await env.DB.prepare(
-        `SELECT id, secret, status FROM orders WHERE status IN ('new','manual') AND region = ? AND player_id = ? AND server_id = ? AND pkg = ? AND price_kgs = ? AND method = ? AND created_at > ? AND ${who[0]} ORDER BY created_at DESC LIMIT 1`
+        `SELECT id, secret, status FROM orders WHERE status IN ('new','manual') AND region = ? AND player_id = ? AND server_id = ? AND pkg = ? AND price_kgs = ? AND method = ? AND created_at > ? AND ${who[0]} AND NOT EXISTS (SELECT 1 FROM finik_payments p WHERE p.order_id = orders.id) ORDER BY created_at DESC LIMIT 1`
       ).bind(region, player, server, pkg, price, method, Date.now() - 1800000, who[1]).first();
       if (dup && dup.secret) return { id: dup.id, status: dup.status, secret: dup.secret };
     } catch (e) { /* без проверки создаём как обычно */ }
@@ -175,7 +181,7 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
   const now = Date.now();
   let id = '';
   const secret = newSecret();
-  const auto = !!(cat && (cat.cost * qty <= MAX_AUTO_COST_USD || opts.forceAuto));
+  const auto = !!(cat && cat.cost > 0 && (cat.cost * qty <= MAX_AUTO_COST_USD || opts.forceAuto));
   // номер заказа: DK-1001, DK-1002… (по порядку; старые заказы с длинными кодами DKXXXXXXXX остаются как есть)
   await ensureOrderLang(env);
   for (let attempt = 0; attempt < 6; attempt++) {
@@ -215,7 +221,7 @@ export async function getOrderPublic(env, id, secret, sub = null) {
   // страница заказа: ID, способ оплаты и ссылка на оплату — тоже только по секрету (номера заказов идут подряд, без секрета их видеть нельзя)
   if (o.secret && safeEq(secret, o.secret)) {
     v.mine = true; v.player_id = o.player_id; v.server_id = o.server_id; v.method = o.method;
-    if (o.status === 'new' && o.pay_url && Number(o.pay_exp) > Date.now()) { v.pay_url = o.pay_url; v.pay_exp = Number(o.pay_exp); }
+    if (o.status === 'new' && !/^\[hold\]/.test(o.fail_reason || '') && o.pay_url && Number(o.pay_exp) > Date.now()) { v.pay_url = o.pay_url; v.pay_exp = Number(o.pay_exp); }
   }
   return v;
 }
@@ -264,14 +270,29 @@ export async function orderPaid(env, o) {
 // Второй рубеж после взлома 28.12.2026: даже если кто-то снова подделает баланс, деньги поставщику сами не уйдут.
 // 1) баланс начислен вручную, а не заработан платежами/возвратами/бонусами; 2) закупки за час или сутки выше обычных (рекорд: $406 в час, $676 в сутки).
 const SPEND_HOUR_USD = 450, SPEND_DAY_USD = 800;
+const SPENT = "status != 'new' AND COALESCE(fz_status,'') != 'refund'";
+// Проигрываем историю кошелька: сначала тратятся настоящие деньги, потом начисленные вручную. Старые одобренные покупки новым не мешают
+async function unbacked(env, owner, id) {
+  const { results } = await env.DB.prepare('SELECT amount, kind, ref FROM wallet_tx WHERE owner = ? ORDER BY id').bind(owner).all();
+  const key = r => String(r.ref).replace(/-diff$/, ''), spent = new Set(results.filter(r => r.kind === 'spend').map(r => r.ref)), back = {};
+  for (const r of results) if (r.kind === 'refund' && spent.has(key(r))) back[key(r)] = (back[key(r)] || 0) + r.amount;
+  let real = 0;
+  for (const r of results) {
+    if (r.kind === 'refund' && spent.has(key(r))) continue;
+    if ((r.kind === 'admin' || r.kind === 'manual') && r.amount > 0) continue;
+    real += r.amount + (r.kind === 'spend' ? back[r.ref] || 0 : 0);
+    if (r.kind === 'spend' && r.ref === id) return real < 0;
+    if (r.kind === 'spend' || r.kind === 'admin' || r.kind === 'manual') real = Math.max(0, real);
+  }
+  return true;
+}
 async function holdReason(env, o) {
   if (o.method === 'Баланс') {
     const t = await env.DB.prepare("SELECT owner FROM wallet_tx WHERE kind = 'spend' AND ref = ?").bind(o.id).first();
-    const s = t && await env.DB.prepare("SELECT SUM(amount) AS s FROM wallet_tx WHERE owner = ? AND NOT (kind IN ('admin','manual') AND amount > 0)").bind(t.owner).first();
-    if (!s || Number(s.s) < 0) return 'оплачен балансом, который начислен вручную, а не пополнен через Finik';
+    if (!t || await unbacked(env, t.owner, o.id)) return 'оплачен балансом, который начислен вручную, а не пополнен через Finik';
   }
   const now = Date.now(), c = Number(o.cost_usd) || 0;
-  const r = await env.DB.prepare('SELECT COALESCE(SUM(cost_usd),0) AS d, COALESCE(SUM(CASE WHEN confirmed_at > ? THEN cost_usd ELSE 0 END),0) AS h FROM orders WHERE confirmed_at > ?').bind(now - 3600000, now - 86400000).first();
+  const r = await env.DB.prepare('SELECT COALESCE(SUM(cost_usd),0) AS d, COALESCE(SUM(CASE WHEN confirmed_at > ? THEN cost_usd ELSE 0 END),0) AS h FROM orders WHERE confirmed_at > ? AND ' + SPENT).bind(now - 3600000, now - 86400000).first();
   if (r.h + c > SPEND_HOUR_USD) return `закупки за час выше $${SPEND_HOUR_USD}`;
   if (r.d + c > SPEND_DAY_USD) return `закупки за сутки выше $${SPEND_DAY_USD}`;
   return '';
@@ -297,12 +318,13 @@ export async function confirmOrder(env, id, byOwner = false) {
   // защита от выдачи без оплаты: нужен платёж Finik на полную сумму, списание с баланса или промо (иначе даже админ-токен не потратит деньги у поставщика)
   if (!(await orderPaid(env, o))) { await notify(env, `🛡 Заказ ${id}: выдача отклонена, оплата не найдена или неполная (Finik или баланс).`); return { error: 'Оплата не найдена: выдача заблокирована', status: 402 }; }
   if (!FZ_READY) return { error: 'Авто-выдача ещё не включена. Выдайте заказ вручную и нажмите «Выдал вручную».', status: 503 };
+  if (!byOwner && /^\[hold\]/.test(o.fail_reason || '')) return { error: 'ждёт решения владельца', status: 409, hold: true };
   const hold = byOwner ? '' : await holdReason(env, o);
   if (hold) return holdOrder(env, o, hold);
   // сразу блокируем повторное нажатие
   // лимиты закупок повторены в WHERE: пачка одновременных заказов не проскочит между проверкой и блокировкой
   const now = Date.now(), lim = byOwner ? 1e9 : 0;
-  const lock = await env.DB.prepare("UPDATE orders SET status='processing', confirmed_at=?1, updated_at=?1 WHERE id=?2 AND status='new' AND (SELECT COALESCE(SUM(cost_usd),0) FROM orders WHERE confirmed_at > ?3) + cost_usd <= ?4 AND (SELECT COALESCE(SUM(cost_usd),0) FROM orders WHERE confirmed_at > ?5) + cost_usd <= ?6")
+  const lock = await env.DB.prepare("UPDATE orders SET status='processing', confirmed_at=?1, updated_at=?1 WHERE id=?2 AND status='new' AND (SELECT COALESCE(SUM(cost_usd),0) FROM orders WHERE confirmed_at > ?3 AND " + SPENT + ") + cost_usd <= ?4 AND (SELECT COALESCE(SUM(cost_usd),0) FROM orders WHERE confirmed_at > ?5 AND " + SPENT + ") + cost_usd <= ?6")
     .bind(now, id, now - 3600000, lim || SPEND_HOUR_USD, now - 86400000, lim || SPEND_DAY_USD).run();
   if (!lock.meta.changes) {
     const again = byOwner ? '' : await holdReason(env, o);
@@ -327,7 +349,7 @@ export async function confirmOrder(env, id, byOwner = false) {
     }
     // неизвестно, дошёл ли запрос (сеть/5xx): оставляем processing, cron повторит с тем же ключом (двойного списания не будет)
     await setStatus(env, id, { fail_reason: 'Ошибка связи с FazerCards: ' + String(e.message || e).slice(0, 200) });
-    await notify(env, `⚠️ Заказ ${id}: не удалось связаться с FazerCards (${String(e.message || e).slice(0, 120)}). Проверьте статус в админке.`);
+    await notify(env, `⚠️ Заказ ${id}: не удалось связаться с FazerCards (${String(e.message || e).slice(0, 120)}). Проверьте его в кабинете FazerCards.`);
     return { error: 'Не удалось связаться с FazerCards: ' + (e.message || e), status: 502 };
   }
 }
@@ -399,7 +421,7 @@ export async function syncFromFz(env, o, fz) {
   if (cur && (['balance', 'refund_due', 'refunded', 'cancelled'].includes(cur.status) || (cur.status === 'delivered' && st === 'refund'))) {
     if (cur.fz_status === st) return; // об этом уже сообщали
     if (st === 'completed' && cur.status === 'balance') {
-      const upd = await env.DB.prepare("UPDATE orders SET status = 'delivered', fz_status = ?, finished_at = ?, updated_at = ? WHERE id = ? AND status = 'balance'").bind(st, Date.now(), Date.now(), o.id).run();
+      const upd = await env.DB.prepare("UPDATE orders SET status = 'delivered', fz_status = ?, delivery = COALESCE(?, delivery), finished_at = ?, updated_at = ? WHERE id = ? AND status = 'balance'").bind(st, (fz.codes || []).join('\n') || null, Date.now(), Date.now(), o.id).run();
       if (upd.meta.changes) await chargeDoubleDelivery(env, o, true);
       return;
     }
@@ -433,7 +455,7 @@ export async function syncFromFz(env, o, fz) {
     if (costFix.cost_usd) o = { ...o, cost_usd: costFix.cost_usd };
     const patch = { status: 'delivered', fz_status: st, fz_order_id: fz.id || o.fz_order_id, finished_at: Date.now(), fail_reason: '', ...costFix, ...(isCode ? { delivery: codes.join('\n') } : {}) };
     const keys = Object.keys(patch);
-    const upd = await env.DB.prepare(`UPDATE orders SET ${keys.map(k => k + ' = ?').join(', ')}, updated_at = ? WHERE id = ? AND status != 'delivered'`).bind(...keys.map(k => patch[k]), Date.now(), o.id).run();
+    const upd = await env.DB.prepare(`UPDATE orders SET ${keys.map(k => k + ' = ?').join(', ')}, updated_at = ? WHERE id = ? AND status NOT IN ('delivered','balance','refund_due','refunded','cancelled')`).bind(...keys.map(k => patch[k]), Date.now(), o.id).run();
     if (!upd.meta.changes) return;
     await sendOrderMail(env, o.id, 'delivered', gameTitle);
     await tgNotifyOrder(env, o.id, 'delivered');
@@ -480,7 +502,7 @@ export async function syncFromFz(env, o, fz) {
       await tgNotifyOrder(env, o.id, 'balance');
     } else if (st === 'refund') {
       await setStatus(env, o.id, { status: 'refund_due', fz_status: st, fail_reason: String(fz.fail_reason || '').slice(0, 300), finished_at: Date.now() });
-      await notify(env, `↩️ Заказ ${o.id} не выполнен (FazerCards вернул деньги на баланс).\nВерните клиенту ${o.price_kgs} сом (${o.method}, тел. ${o.phone || '—'}) и нажмите «Деньги возвращены» в админке.\nПричина: ${String(fz.fail_reason || '—').slice(0, 150)}`);
+      await notify(env, `↩️ Заказ ${o.id} не выполнен (FazerCards вернул деньги на баланс).\nВерните клиенту ${o.price_kgs} сом (${o.method}, тел. ${o.phone || '—'}) и нажмите «Деньги отправлены» под заказом (команда «Нужно действие»).\nПричина: ${String(fz.fail_reason || '—').slice(0, 150)}`);
       await tgNotifyOrder(env, o.id, 'refund');
     } else {
       await setStatus(env, o.id, { fz_status: st, fail_reason: String(fz.fail_reason || '').slice(0, 300) });
@@ -523,13 +545,16 @@ export async function pollProcessing(env) {
       await syncFromFz(env, o, fz); n++;
     } catch (e) { /* повторим на следующей минуте */ }
   }
+  // деньги клиенту уже вернули, а поставщик ещё не ответил: досматриваем до финала (составные заказы вебхук не находит)
+  const late = await env.DB.prepare("SELECT * FROM orders WHERE status IN ('balance','refund_due') AND COALESCE(fz_order_id,'') != '' AND COALESCE(fz_status,'') NOT IN ('completed','refund','partial') AND confirmed_at > ? ORDER BY confirmed_at DESC LIMIT 10").bind(Date.now() - 7 * 86400000).all();
+  for (const o of late.results) { try { await syncFromFz(env, o, await fzGetOrder(env, o.fz_order_id)); } catch (e) { /* повторим */ } }
   // долгие заказы (>10 мин) — сообщаем один раз
   const stale = await env.DB.prepare(
     "SELECT id, pkg_label FROM orders WHERE status='processing' AND confirmed_at < ? AND confirmed_at > ? AND fail_reason NOT LIKE '%[stale]%'"
   ).bind(Date.now() - 10 * 60000, Date.now() - 86400000).all();
   for (const s of stale.results) {
     await env.DB.prepare("UPDATE orders SET fail_reason = fail_reason || ' [stale]' WHERE id = ?").bind(s.id).run();
-    await notify(env, `⏳ Заказ ${s.id} (${s.pkg_label}) обрабатывается дольше 10 минут. Проверьте в админке.`);
+    await notify(env, `⏳ Заказ ${s.id} (${s.pkg_label}) обрабатывается дольше 10 минут. Проверьте его в кабинете FazerCards.`);
   }
   // заказы из Telegram-бота: через 30 минут пишем клиенту с кнопками возврата (один раз)
   try {
@@ -602,13 +627,19 @@ export async function markRefunded(env, id) {
 // Возврат на баланс сайта по решению админа: заказ завис (processing), нужен ручной разбор (manual) или ждёт возврата (refund_due).
 // Статус 'balance' в финансы не попадает (там только delivered). Зачисление идемпотентно: повторное нажатие деньги не удвоит.
 
+// Сначала закрываем заказ (только если статус не изменился), потом двигаем деньги
+async function claim(env, o, to, note = '') {
+  const r = await env.DB.prepare('UPDATE orders SET status = ?, fail_reason = ?, finished_at = ?, updated_at = ? WHERE id = ? AND status = ?').bind(to, ((o.fail_reason || '') + note).trim().slice(0, 300), Date.now(), Date.now(), o.id, o.status).run();
+  return r.meta.changes > 0;
+}
 export async function refundToBalance(env, id) {
   const o = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first();
   if (!o) return { error: 'Заказ не найден', status: 404 };
   if (!['processing', 'manual', 'refund_due'].includes(o.status)) return { error: 'Нельзя вернуть на баланс (статус: ' + o.status + ')', status: 409 };
   if (!(await orderPaid(env, o))) return { error: 'Оплата по этому заказу не найдена: возвращать нечего. Нажмите «Отказать»', status: 402 };
-  if (!(await refundOrderToWallet(env, o))) return { error: 'У заказа нет аккаунта (гость): баланс положить некуда. Верните деньги вручную и нажмите «Деньги возвращены»', status: 409 };
-  await setStatus(env, id, { status: 'balance', fail_reason: ((o.fail_reason || '') + ' [возврат на баланс админом]').trim().slice(0, 300), finished_at: Date.now() });
+  if (!(await ownerForOrder(env, o))) return { error: 'У заказа нет аккаунта (гость): баланс положить некуда. Верните деньги вручную и нажмите «Деньги возвращены»', status: 409 };
+  if (!(await claim(env, o, 'balance', ' [возврат на баланс админом]'))) return { error: 'Заказ только что изменился, проверьте его ещё раз', status: 409 };
+  await refundOrderToWallet(env, o);
   await tgNotifyOrder(env, id, 'balance');
   await releasePromo(env, id);
   return { ok: true };
@@ -628,8 +659,9 @@ export async function cancelOrder(env, id) {
   if (!o) return { error: 'Заказ не найден', status: 404 };
   if (!['new', 'manual'].includes(o.status)) return { error: 'Нельзя отменить (статус: ' + o.status + ')', status: 409 };
   if (await orderPaid(env, o)) { // клиент заплатил: отказ = деньги сразу на его баланс (нет аккаунта — вернуть вручную)
-    const back = await refundOrderToWallet(env, o);
-    await setStatus(env, id, { status: back ? 'balance' : 'refund_due', finished_at: Date.now() });
+    const back = !!(await ownerForOrder(env, o));
+    if (!(await claim(env, o, back ? 'balance' : 'refund_due'))) return { error: 'Заказ только что изменился, проверьте его ещё раз', status: 409 };
+    if (back) await refundOrderToWallet(env, o);
     await tgNotifyOrder(env, id, back ? 'balance' : 'refund');
     return { ok: true, note: back ? 'деньги возвращены на баланс клиента' : 'верните клиенту деньги вручную' };
   }
@@ -694,7 +726,7 @@ export async function saveReceipt(env, id, buf, opts = {}) {
   if (first && !opts.silent) { // повторная загрузка чека не плодит уведомления
     await defer(env, (async () => {
       const sent = await notifyPhoto(env, u8, mime, text, adminButtons(o));
-      if (sent !== true) await notify(env, text + '\n(чек не пришёл фото — смотрите его в админке)', adminButtons(o));
+      if (sent !== true) await notify(env, text + '\n(чек не пришёл фото)', adminButtons(o));
     })());
   }
   return { ok: true };
@@ -753,6 +785,7 @@ export async function refundRequestAction(env, act, id) {
   const o = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(clean(id, 20)).first();
   if (!o) return { error: 'Заказ не найден', status: 404 };
   if (act === 'rx') {
+    if (!['processing', 'delivered'].includes(o.status)) return { error: 'Уже решено (статус: ' + o.status + ')', status: 409 };
     await env.DB.prepare("UPDATE orders SET refund_req = 'declined', updated_at = ? WHERE id = ?").bind(Date.now(), o.id).run();
     if (o.tg_chat) await send(env, o.tg_chat, `ℹ️ <b>Заказ ${esc(o.id)} уже выполнен у исполнителя</b>\nПоэтому возврат невозможен. Заказ скоро поступит в игру. Спасибо за понимание!`);
     return { ok: true };

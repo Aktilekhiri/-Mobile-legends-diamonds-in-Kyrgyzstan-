@@ -32,10 +32,10 @@ export const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&'
 
 // Секрет вебхука выводится из TOKEN_SECRET (до 28.12.2026 был ADMIN_PASSWORD: зная пароль, можно было подделать нажатия владельца).
 // Без TOKEN_SECRET вебхуки закрыты. keepWebhooks сам перерегистрирует ботов с новым секретом в течение 5 минут.
-export async function webhookSecret(env) {
+export async function webhookSecret(env, bot = '') {
   if (!tokenKey(env)) throw new Error('TOKEN_SECRET не задан');
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(tokenKey(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('tg-shop-webhook')));
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('tg-shop-webhook' + bot)));
   return [...mac].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 

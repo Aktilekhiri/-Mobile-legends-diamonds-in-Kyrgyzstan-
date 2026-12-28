@@ -1260,6 +1260,15 @@ window.DK_I18N_EN = {
 "Подробности видны в аккаунте, с которого оформлен заказ.": "Details are visible in the account that placed the order.",
 "Такого пакета нет. Обновите страницу и выберите пакет заново.": "There is no such package. Refresh the page and choose again.",
 "Заказ оплачен с баланса сайта: вернём туда же. Выберите «На баланс».": "The order was paid from the site balance, so we refund it there. Choose \"To balance\".",
-"Оплатите заказ через QR или с баланса сайта. Обновите страницу.": "Pay for the order by QR or from your site balance. Refresh the page."
+"Оплатите заказ через QR или с баланса сайта. Обновите страницу.": "Pay for the order by QR or from your site balance. Refresh the page.",
+"Комментарии закрыты. Задайте вопрос в WhatsApp или Telegram.": "Comments are closed. Ask your question on WhatsApp or Telegram.",
+"Сегодня на сайте много объявлений. Подайте через бота @diamond_kg_bot.": "There are many listings on the site today. Please submit yours via the bot @diamond_kg_bot.",
+"Объявление уже отправлено на проверку": "The listing has already been sent for review",
+"По этому клиенту есть долг": "This customer has a debt",
+"Telegram уже привязан. Чтобы сменить, напишите в поддержку.": "Telegram is already linked. To change it, contact support.",
+"Привязка невозможна. Напишите в поддержку.": "Linking is not possible. Please contact support.",
+"Заказ только что изменился, проверьте его ещё раз": "The order has just changed, please check it again",
+"Повторная оплата пополнения": "Repeated top-up payment",
+"Перенос долга": "Debt transfer"
 }
 };

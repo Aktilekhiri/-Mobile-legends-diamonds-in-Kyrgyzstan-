@@ -1,7 +1,7 @@
 // «Скоро»: клиенты отмечают, что хотят игру, которой ещё нет в магазине («Хочу» + короткий комментарий).
 // Один голос с устройства/IP на игру. Комментарии видны после одобрения в боте владельца. При WISH_ALERT голосах бот пишет владельцу один раз.
 import { notify } from './notify.js';
-import { ipNet } from './blocklist.js';
+import { hit, ipNet } from './blocklist.js';
 
 export const SOON = { madout2: 'Madout 2' };
 const WISH_ALERT = 10;
@@ -37,7 +37,7 @@ export async function addWish(env, game, ip, ua, body) {
   if (!r.meta.changes) return { ok: true, already: true, ...(await wishInfo(env, game, ip, ua)) };
   const id = r.meta.last_row_id;
   const info = await wishInfo(env, game, ip, ua);
-  if (comment) await notify(env, `💬 «${SOON[game]}»: новый комментарий желающего\n«${comment}»\n\nПоказать на сайте?`, { inline_keyboard: [[{ text: '✅ Показать', callback_data: 'wa:' + id }, { text: '🙈 Скрыть', callback_data: 'wh:' + id }]] });
+  if (comment && await hit(env, 'wishmsg', 20, 86400000)) await notify(env, `💬 «${SOON[game]}»: новый комментарий желающего\n«${comment}»\n\nПоказать на сайте?`, { inline_keyboard: [[{ text: '✅ Показать', callback_data: 'wa:' + id }, { text: '🙈 Скрыть', callback_data: 'wh:' + id }]] });
   if (info.count === WISH_ALERT) await notify(env, `🔥 «${SOON[game]}»: уже ${WISH_ALERT} желающих. Пора искать поставщика.`);
   return { ok: true, ...info, mine: true };
 }

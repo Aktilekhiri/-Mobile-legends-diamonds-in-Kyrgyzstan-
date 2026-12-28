@@ -14,8 +14,21 @@ async function setMeta(env, k, v) {
   await env.DB.prepare('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, String(v)).run();
 }
 
+// Сторож кошельков: сумма балансов должна сходиться с историей операций, а ручные начисления бывают только по просьбе владельца.
+async function checkLedger(env) {
+  const r = await env.DB.prepare("SELECT (SELECT COALESCE(SUM(balance),0) FROM wallets) - COALESCE(SUM(amount),0) AS diff, COALESCE(SUM(CASE WHEN kind IN ('admin','manual') AND amount > 0 THEN amount ELSE 0 END),0) AS hand FROM wallet_tx").first();
+  const v = r.diff + '|' + r.hand, was = await getMeta(env, 'ledger_watch');
+  if (v === was) return;
+  await setMeta(env, 'ledger_watch', v);
+  if (was === null) return;
+  const [d0, h0] = was.split('|').map(Number);
+  if (r.hand !== h0) await notify(env, `🚨 Баланс клиентов изменён вручную: ${r.hand - h0} сом. Если вы не просили об этом Клода, это взлом: напишите ему сразу.`);
+  if (r.diff !== d0) await notify(env, `🚨 Балансы клиентов не сходятся с историей на ${r.diff - d0} сом. Напишите Клоду, чтобы проверил.`);
+}
+
 export async function checkBalance(env, now = Date.now()) {
   if (new Date(now).getUTCMinutes() % 10 !== 0) return;
+  try { await checkLedger(env); } catch (e) { console.log('ledger: ' + e.message); }
   const bal = await fzGetBalance(env);
   if (bal === null) return;
   if (bal >= LOW_BALANCE_USD) {

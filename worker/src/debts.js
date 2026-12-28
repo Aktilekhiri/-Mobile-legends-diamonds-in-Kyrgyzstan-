@@ -54,6 +54,6 @@ export async function debtBlock(env, { userId, tgChat, player }) {
     if (owners.length) { conds.push('d.owner IN (' + owners.map(() => '?').join(',') + ')'); bind.push(...owners); }
     if (player && player !== '-') { conds.push('d.player_id = ?'); bind.push(String(player)); }
     if (!conds.length) return null;
-    return await env.DB.prepare('SELECT d.reason, d.amount, w.balance FROM debts d JOIN wallets w ON w.owner = d.owner WHERE w.balance < 0 AND (' + conds.join(' OR ') + ') LIMIT 1').bind(...bind).first();
+    return await env.DB.prepare('SELECT d.owner, d.reason, d.amount, w.balance FROM debts d JOIN wallets w ON w.owner = d.owner WHERE w.balance < 0 AND (' + conds.join(' OR ') + ') LIMIT 1').bind(...bind).first();
   } catch (e) { return null; }
 }

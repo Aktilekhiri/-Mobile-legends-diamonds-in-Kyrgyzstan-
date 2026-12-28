@@ -1,10 +1,11 @@
 // Отзывы клиентов: оставить можно только к выданному заказу (по секрету заказа или из аккаунта), один отзыв на заказ.
 // Публикуются после одобрения в админке (status: pending -> approved | hidden).
 import { notify } from './notify.js';
+import { hit, ipNet } from './blocklist.js';
 import { credit, tellOwner, ensureWallet } from './ledger.js';
 import { MLBB_REGIONS } from './catalog.js';
 
-const clean = (v, n) => String(v == null ? '' : v).replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const clean = (v, n) => String(v == null ? '' : v).replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\p{Cf}/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const GAME_TITLE = { mlbb: 'Mobile Legends', pubg: 'PUBG Mobile', freefire: 'Free Fire', hok: 'Honor of Kings', genshin: 'Genshin Impact', wuwa: 'Wuthering Waves',
   mchess: 'Magic Chess Go Go', oxide: 'Oxide Survival Island', hi3: 'Honkai Impact 3rd (Asia)', supersus: 'Super Sus', minecraft: 'Minecraft (Minecoins)', standoff2: 'Standoff 2', lol_eu: 'League of Legends RP (EU)', lol_tr: 'League of Legends RP (TR)', whiteout: 'Whiteout Survival', lords: 'Lords Mobile', identityv: 'Identity V', fortnite: 'Fortnite Gift Card (ЕС)', deltaforce: 'Delta Force', marvel: 'Marvel Rivals', arena: 'Arena Breakout', hsr: 'Honkai: Star Rail', zzz: 'Zenless Zone Zero', bloodstrike: 'Blood Strike', tgstars: 'Telegram Stars', tgpremium: 'Telegram Premium', pubgcode: 'PUBG Mobile (код UC)', ffcode: 'Free Fire (код алмазов)', mlbbcode: 'Mobile Legends (код алмазов)', gplay_tr: 'Google Play (Турция)', gplay_de: 'Google Play (Германия)', gplay_uk: 'Google Play (Великобритания)', gplay_ae: 'Google Play (ОАЭ)',  roblox: 'Roblox Gift Card', steam: 'Steam Gift Card (СНГ)', discord: 'Discord Nitro', netflix: 'Netflix Gift Card (США)', psn: 'PlayStation Gift Card (США)', gplay: 'Google Play Gift Card (США)', apple_us: 'App Store & iTunes (США)', apple_tr: 'App Store & iTunes (Турция)', apple_ru: 'App Store & iTunes (Россия)', nintendo: 'Nintendo eShop Card (США)', valorant: 'Valorant VP (регион RU)' };
 const gameOf = region => (!region || MLBB_REGIONS.includes(region)) ? 'mlbb' : region;
@@ -49,7 +50,7 @@ export async function submitReview(env, orderId, b, userId) {
     if (/UNIQUE/i.test(String(e && e.message))) return { error: 'Отзыв на этот заказ уже оставлен', status: 409 };
     throw e;
   }
-  await notify(env, `⭐ Новый отзыв ${rating}/5 (заказ ${o.id}, ${GAME_TITLE[gameOf(o.region)] || o.region})\n«${text.slice(0, 300)}»\n— ${name}\nОдобрить отзыв на сайте?`, { inline_keyboard: [[{ text: '✅ Одобрить', callback_data: 'rv:ap:' + id }, { text: '🙈 Скрыть', callback_data: 'rv:hd:' + id }]] });
+  await notify(env, `⭐ Новый отзыв ${rating}/5 (заказ ${o.id}, ${GAME_TITLE[gameOf(o.region)] || o.region})\n«${text}»\n— ${name}\nОдобрить отзыв на сайте?`, { inline_keyboard: [[{ text: '✅ Одобрить', callback_data: 'rv:ap:' + id }, { text: '🙈 Скрыть', callback_data: 'rv:hd:' + id }]] });
   return { ok: true, id };
 }
 
@@ -120,9 +121,8 @@ const _rrl = new Map();
 export async function reactToReview(env, ip, id, b) {
   const emoji = String(b.emoji || ''), voter = String(b.v || '');
   if (!REACTIONS.includes(emoji) || !/^[A-Za-z0-9]{16,40}$/.test(voter)) return { error: 'Некорректная реакция', status: 400 };
-  const now = Date.now(), rl = _rrl.get(ip);
-  if (rl && rl.exp > now) { if (++rl.n > 60) return { error: 'Слишком часто, попробуйте позже', status: 429 }; } else _rrl.set(ip, { n: 1, exp: now + 600e3 });
-  if (_rrl.size > 5000) _rrl.clear();
+  const now = Date.now();
+  if (!(await hit(env, 'rx:' + ipNet(ip), 60, 600e3))) return { error: 'Слишком часто, попробуйте позже', status: 429 };
   await ensureReviewsTable(env);
   const rid = clean(id, 40);
   const rv = await env.DB.prepare("SELECT 1 AS x FROM reviews WHERE id = ? AND status = 'approved'").bind(rid).first();

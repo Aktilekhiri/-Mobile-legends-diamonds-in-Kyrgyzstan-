@@ -4,8 +4,8 @@
 // (контакты НЕ в accounts, потому что /api/accounts публичный).
 import { notify, notifyPhoto, defer } from './notify.js';
 import { tgApi, send, esc } from './tgapi.js';
-import { encryptJson } from './crypt.js';
-import { ipNet } from './blocklist.js';
+import { encryptJson, decryptJson } from './crypt.js';
+import { hit, ipNet } from './blocklist.js';
 
 export const FEE = 0;
 // Наценка магазина по ступеням цены продавца
@@ -44,7 +44,13 @@ function safeEq(a, b) {
 export async function cleanupDrafts(env) {
   const d = new Date(); if (d.getUTCHours() !== 22 || d.getUTCMinutes() !== 7) return;
   await ensureMarket(env);
-  const old = "SELECT account_id FROM market_offers WHERE status = 'draft' AND updated_at < " + (Date.now() - 2 * 86400000);
+  const t = Date.now() - 2 * 86400000;
+  try { await env.DB.prepare(`DELETE FROM tg_sessions WHERE updated < ${t} AND st LIKE '%"pass":%'`).run(); } catch (e) { /* таблицы ещё нет */ }
+  if (env.MARKET_KEY) { // перешифровать старые записи отдельным ключом; после этого ADMIN_PASSWORD можно менять
+    const { results } = await env.DB.prepare("SELECT code, creds_enc FROM market_offers WHERE creds_enc != ''").all();
+    for (const o of results) { const c = await decryptJson(env, o.creds_enc); if (c) await env.DB.prepare('UPDATE market_offers SET creds_enc = ? WHERE code = ? AND creds_enc = ?').bind(await encryptJson(env, c), o.code, o.creds_enc).run(); }
+  }
+  const old = `SELECT account_id FROM market_offers WHERE status = 'draft' AND updated_at < ${t} AND account_id NOT IN (SELECT id FROM accounts WHERE status != 'hidden') AND account_id NOT IN (SELECT account_id FROM photos WHERE created_at > ${t})`;
   await env.DB.batch([
     env.DB.prepare(`DELETE FROM photos WHERE account_id IN (${old})`),
     env.DB.prepare(`DELETE FROM accounts WHERE status = 'hidden' AND id IN (${old})`),
@@ -57,7 +63,8 @@ export async function cleanupDrafts(env) {
 export async function createOffer(env, who, b) {
   await ensureMarket(env);
   const game = GAMES.includes(b.game) ? b.game : '';
-  const title = clean(b.title, 80), contact = clean(b.contact, 80), description = clean(b.description, 1500);
+  const line = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ');
+  const title = clean(line(b.title), 80), contact = clean(line(b.contact), 80), description = clean(b.description, 1500);
   const price = Math.floor(Number(b.price) || 0);
   if (!game) return { error: 'Выберите игру', status: 400 };
   if (title.length < 3) return { error: 'Напишите название объявления (например, «Mythic Glory, 120 скинов»)', status: 400 };
@@ -70,13 +77,9 @@ export async function createOffer(env, who, b) {
   if (payout.length < 5) return { error: 'Укажите, куда перевести деньги после сделки (номер Mbank или O!Банк)', status: 400 };
   let credsEnc; try { credsEnc = await encryptJson(env, cr); } catch (e) { return { error: 'Сервис временно недоступен', status: 503 }; }
   // защита от спама: не больше 5 объявлений в час с одного источника
-  const key = who.tg_chat ? ['tg_chat', who.tg_chat] : ['ip', ipNet(who.ip)];
-  const since = Date.now() - 3600000;
-  const c = await env.DB.prepare(`SELECT COUNT(*) AS c FROM market_offers WHERE ${key[0]} = ? AND created_at > ?`).bind(key[1], since).first();
-  if (c && c.c >= 5) return { error: 'Слишком много объявлений за час. Попробуйте позже.', status: 429 };
-  // общий предел за сутки (обычно 1–5): фото лежат в той же базе, что и заказы, её можно было забить мусором со сменой IP
-  const all = await env.DB.prepare('SELECT COUNT(*) AS c FROM market_offers WHERE created_at > ?').bind(Date.now() - 86400000).first();
-  if (all && all.c >= 40) return { error: 'Слишком много объявлений за час. Попробуйте позже.', status: 429 };
+  if (!(await hit(env, 'offer:' + (who.tg_chat || ipNet(who.ip)), 5, 3600000))) return { error: 'Слишком много объявлений за час. Попробуйте позже.', status: 429 };
+  // общий предел за сутки (обычно 1–5): фото лежат в той же базе, что и заказы. У бота свой счётчик, чтобы спам с сайта не закрыл приём всем
+  if (!(await hit(env, who.tg_chat ? 'offers:tg' : 'offers:web', 40, 86400000))) return { error: 'Сегодня на сайте много объявлений. Подайте через бота @diamond_kg_bot.', status: 429 };
   const now = Date.now();
   const fullTitle = game === 'MLBB' ? title : game + ' · ' + title;
   const acc = await env.DB.prepare(
@@ -99,7 +102,7 @@ async function getOffer(env, code, secret) {
 export async function addOfferPhoto(env, code, secret, mime, buf) {
   const o = await getOffer(env, code, secret);
   if (!o) return { error: 'Объявление не найдено', status: 404 };
-  if (!['draft', 'review'].includes(o.status)) return { error: 'Объявление уже обработано', status: 409 };
+  if (o.status !== 'draft') return { error: 'Объявление уже отправлено на проверку', status: 409 };
   if (!MIMES.includes(mime)) return { error: 'Только JPEG, WebP или PNG', status: 400 };
   if (!buf.byteLength) return { error: 'Пустой файл', status: 400 };
   mime = sniffImage(new Uint8Array(buf)); // тип по содержимому, а не по словам отправителя
@@ -107,7 +110,8 @@ export async function addOfferPhoto(env, code, secret, mime, buf) {
   if (buf.byteLength > MAX_PHOTO_BYTES) return { error: 'Фото слишком большое (макс. 450 КБ)', status: 413 };
   const cnt = await env.DB.prepare('SELECT COUNT(*) AS c, COALESCE(MAX(pos),-1) AS mx FROM photos WHERE account_id = ?').bind(o.account_id).first();
   if (cnt.c >= MAX_PHOTOS) return { error: 'Максимум ' + MAX_PHOTOS + ' фото', status: 400 };
-  await env.DB.prepare('INSERT INTO photos (account_id,pos,mime,data,created_at) VALUES (?,?,?,?,?)').bind(o.account_id, cnt.mx + 1, mime, b64(buf), Date.now()).run();
+  const ins = await env.DB.prepare("INSERT INTO photos (account_id,pos,mime,data,created_at) SELECT ?1,?2,?3,?4,?5 WHERE (SELECT COUNT(*) FROM photos WHERE account_id = ?1) < ?6 AND EXISTS (SELECT 1 FROM market_offers WHERE account_id = ?1 AND status = 'draft')").bind(o.account_id, cnt.mx + 1, mime, b64(buf), Date.now(), MAX_PHOTOS).run();
+  if (!ins.meta.changes) return { error: 'Максимум ' + MAX_PHOTOS + ' фото', status: 400 };
   return { ok: true, count: cnt.c + 1 };
 }
 
@@ -142,7 +146,7 @@ export async function submitOffer(env, code, secret) {
   if (lock.meta.changes) {
     const a = await env.DB.prepare('SELECT title, price, description FROM accounts WHERE id = ?').bind(o.account_id).first();
     const sp = o.seller_price || (a.price - markup(a.price));
-    const text = `🆕 Объявление ${o.code} на проверку\n${a.title}\nПродавец хочет получить: ${sp} сом\nНаценка: +${a.price - sp} сом\nПокупатель увидит: ${a.price} сом\nПродавец: ${o.contact}${o.tg_user ? ' (' + o.tg_user + ')' : ''}\nФото: ${ph.c}. Открыть: админка → Аккаунты (скрытый).\n\n${a.description ? a.description.slice(0, 300) : ''}`;
+    const text = `🆕 Объявление ${o.code} на проверку\n${a.title}\nПродавец хочет получить: ${sp} сом\nНаценка: +${a.price - sp} сом\nПокупатель увидит: ${a.price} сом\nПродавец: ${o.contact}${o.tg_user ? ' (' + o.tg_user + ')' : ''}\nФото: ${ph.c} (выше).\n\n${a.description ? a.description : ''}`;
     await defer(env, (async () => {
       await sendOfferPhotos(env, o.account_id);
       await notify(env, text, offerButtons(o.code));
@@ -179,7 +183,7 @@ export async function rejectOffer(env, code) {
   const o = await env.DB.prepare('SELECT * FROM market_offers WHERE code = ?').bind(clean(code, 20)).first();
   if (!o) return { error: 'Объявление не найдено', status: 404 };
   if (o.status !== 'review') return { error: 'Уже обработано (' + o.status + ')', status: 409 };
-  const lock = await env.DB.prepare("UPDATE market_offers SET status = 'rejected', updated_at = ? WHERE code = ? AND status = 'review'").bind(Date.now(), o.code).run();
+  const lock = await env.DB.prepare("UPDATE market_offers SET status = 'rejected', creds_enc = '', updated_at = ? WHERE code = ? AND status = 'review'").bind(Date.now(), o.code).run();
   if (!lock.meta.changes) return { error: 'Уже обработано', status: 409 };
   if (o.tg_chat) await send(env, o.tg_chat, `❌ <b>Объявление ${esc(o.code)} не опубликовано</b>\nНапишите нам в WhatsApp +996 555 920 204, подскажем, что исправить.`);
   return { ok: true };

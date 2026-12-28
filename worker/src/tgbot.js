@@ -10,11 +10,12 @@ import { startFinikOrder, finikReady } from './finik.js';
 const fastReady = env => finikReady(env);
 import { publishOffer, rejectOffer, createOffer, addOfferPhoto, submitOffer, markup as sellMarkup, GAMES as SELL_GAMES } from './market.js';
 import { notify } from './notify.js';
+import { hit } from './blocklist.js';
 import { adminSetReview } from './reviews.js';
 import { financeSummary, weeklyText } from './finance.js';
 import { buildReport } from './report.js';
 import { getBanner, setBanner } from './msgs.js';
-import { refundRequestAction, requestRefund, refundToBalance } from './orders.js';
+import { markRefunded, refundRequestAction, requestRefund, refundToBalance } from './orders.js';
 import { startTopup, startWalletOrder, linkTelegram, linkTarget, TOPUP_MIN, TOPUP_MAX } from './wallet.js';
 import { ownerForTg, balanceOf, history as walletHistory } from './ledger.js';
 import { aiChat, aiReady } from './aichat.js';
@@ -150,7 +151,7 @@ async function payFinikBot(env, cq, st) {
   if (!g || !p) { await send(env, chat, 'Сессия устарела. Начните заново.', { reply_markup: MENU }); return; }
   const recent = await env.DB.prepare('SELECT COUNT(*) AS c FROM orders WHERE tg_chat = ? AND created_at > ?').bind(chat, Date.now() - 3600000).first();
   if (recent && recent.c >= 5) { await send(env, chat, 'Слишком много заказов за час. Попробуйте позже или напишите в WhatsApp ' + WA + '.'); return; }
-  const r = await startFinikOrder(env, '', { region: g.region, pkg: p.k, pkgLabel: p.l, price: p.p, phone: '000' + String(chat), playerId: g.none ? '' : st.pid, serverId: st.srv || '' }, null);
+  const r = await startFinikOrder(env, '', { region: g.region, pkg: p.k, pkgLabel: p.l, price: p.p, phone: '000' + String(chat), playerId: g.none ? '' : st.pid, serverId: st.srv || '' }, null, { owner: await ownerForTg(env, chat), tgChat: chat });
   if (r.error) { await send(env, chat, '⚠️ ' + esc(r.error), { reply_markup: kb([[btn('✏️ Изменить ID', 'ed')], CANCEL]) }); return; }
   const from = cq.from || {}, who = from.username ? '@' + from.username : (from.first_name || 'клиент');
   await env.DB.prepare('UPDATE orders SET tg_chat = ?, tg_user = ? WHERE id = ?').bind(chat, who, r.id).run();
@@ -215,6 +216,7 @@ async function adminAction(env, cq, act, id, token) {
   const call = (m, body) => tgApi(env, m, body, 10000, token);
   let r;
   if (act === 'rb' || act === 'rq' || act === 'rx') r = await refundRequestAction(env, act, id);
+  else if (act === 'rf') r = await markRefunded(env, id);
   else if (act === 'ok') r = await confirmOrder(env, id, true);
   else if (act === 'mn') r = await markManualDone(env, id);
   else if (act === 'bm') r = await refundToBalance(env, id);
@@ -224,7 +226,7 @@ async function adminAction(env, cq, act, id, token) {
   else r = await cancelOrder(env, id);
   if (r.error) { await call('answerCallbackQuery', { callback_query_id: cq.id, text: String(r.error).slice(0, 190), show_alert: true }); return; }
   await call('answerCallbackQuery', { callback_query_id: cq.id, text: 'Готово' });
-  const mark = act === 'rb' ? '\n\n✅ Возвращено на баланс клиента' : act === 'rq' ? '\n\n🏦 Верните деньги на реквизиты вручную, затем нажмите «Деньги возвращены» в админке' : act === 'rx' ? '\n\n❌ Возврат отклонён: заказ выполнен' : act === 'ok' ? '\n\n✅ Отправлено на выдачу' : act === 'mn' ? '\n\n✅ Отмечено как выданное' : act === 'bm' ? '\n\n↩️ Деньги возвращены на баланс клиента' : act === 'mp' ? '\n\n✅ Опубликовано' : act === 'mr' ? '\n\n❌ Отклонено' : act === 'dp' ? '\n\n✅ Оплата подтверждена, данные выданы покупателю' : act === 'dn' ? '\n\n❌ Сделка отменена' : act === 'dd' ? '\n\n💸 Выплата продавцу отмечена' : act === 'dr' ? '\n\n↩️ Возврат покупателю (объявление скрыто)' : '\n\n❌ Отказано' + (r.note ? ': ' + r.note : '');
+  const mark = act === 'rb' ? '\n\n✅ Возвращено на баланс клиента' : act === 'rf' ? '\n\n🏦 Деньги отправлены клиенту' : act === 'rq' ? '\n\n🏦 Верните деньги на реквизиты вручную, затем нажмите «Деньги отправлены»' : act === 'rx' ? '\n\n❌ Возврат отклонён: заказ выполнен' : act === 'ok' ? '\n\n✅ Отправлено на выдачу' : act === 'mn' ? '\n\n✅ Отмечено как выданное' : act === 'bm' ? '\n\n↩️ Деньги возвращены на баланс клиента' : act === 'mp' ? '\n\n✅ Опубликовано' : act === 'mr' ? '\n\n❌ Отклонено' : act === 'dp' ? '\n\n✅ Оплата подтверждена, данные выданы покупателю' : act === 'dn' ? '\n\n❌ Сделка отменена' : act === 'dd' ? '\n\n💸 Выплата продавцу отмечена' : act === 'dr' ? '\n\n↩️ Возврат покупателю (объявление скрыто)' : '\n\n❌ Отказано' + (r.note ? ': ' + r.note : '');
   if (!chat) return;
   const m = cq.message;
   if (m.caption !== undefined || m.photo) await call('editMessageCaption', { chat_id: chat, message_id: mid, caption: ((m.caption || '') + mark).slice(0, 1000), reply_markup: { inline_keyboard: [] } });
@@ -238,7 +240,7 @@ const BACK = { inline_keyboard: [[mb('‹ Меню', 'menu')]] };
 const MAIN_KB = { inline_keyboard: [[mb('📋 Нужно действие', 'orders'), mb('🕘 Последние заказы', 'all')], [mb('📊 Сегодня', 'today'), mb('💰 Неделя и план', 'week')], [mb('🧾 Налог и Соцфонд', 'tax'), mb('🔍 Найти заказ', 'find')], [mb('⭐ Отзывы на проверке', 'reviews'), mb('📢 Баннер на сайте', 'banner')]] };
 const ownerBtns = o => {
   const b = (t, a) => ({ text: t, callback_data: a + ':' + o.id });
-  const row = o.status === 'new' ? [b('✅ Выдать', 'ok'), b('❌ Отказать', 'no')] : o.status === 'manual' ? [b('✅ Выдано вручную', 'mn'), b('↩️ На баланс', 'bm'), b('❌ Отказать', 'no')] : o.status === 'refund_due' ? [b('↩️ На баланс', 'rb'), b('🏦 Деньгами', 'rq'), b('❌ Отклонить', 'rx')] : null;
+  const row = o.status === 'new' ? [b('✅ Выдать', 'ok'), b('❌ Отказать', 'no')] : o.status === 'manual' ? [b('✅ Выдано вручную', 'mn'), b('↩️ На баланс', 'bm'), b('❌ Отказать', 'no')] : o.status === 'refund_due' ? [b('↩️ На баланс', 'rb'), b('🏦 Деньги отправлены', 'rf')] : null;
   return { inline_keyboard: row ? [row, BACK.inline_keyboard[0]] : [BACK.inline_keyboard[0]] };
 };
 const ownerLine = o => `${o.id} · ${ST_RU[o.status] || o.status} · ${o.pkg_label} · ${o.price_kgs} сом · ${new Date(o.created_at + 6 * 3600000).toISOString().slice(5, 16).replace('T', ' ')}`;
@@ -255,7 +257,7 @@ async function ownerPanel(env, c, arg, say) {
   if (c === 'find') { await say('Отправьте номер заказа командой, например:\n/order DK-2141'); return; }
   if (c === 'banner') { const cur = await getBanner(env); await say((cur.text ? 'Сейчас на сайте: ' + cur.text + '\n\nУбрать: /banner off' : 'Баннера нет.') + '\n\nЗадать: /banner Текст'); return; }
   if (c === 'orders') {
-    const rows = ((await env.DB.prepare(arg === 'all' ? 'SELECT * FROM orders ORDER BY created_at DESC LIMIT 10' : "SELECT * FROM orders WHERE status IN ('new','manual','refund_due') AND NOT (status = 'new' AND method = 'Finik') ORDER BY created_at DESC LIMIT 15").all()).results) || [];
+    const rows = ((await env.DB.prepare(arg === 'all' ? 'SELECT * FROM orders ORDER BY created_at DESC LIMIT 10' : "SELECT * FROM orders WHERE status IN ('new','manual','refund_due') AND NOT (status = 'new' AND method = 'Finik' AND COALESCE(fail_reason,'') NOT LIKE '[hold]%') ORDER BY created_at DESC LIMIT 15").all()).results) || [];
     if (!rows.length) { await say(arg === 'all' ? 'Заказов пока нет' : 'Заказов, где нужно действие, нет ✅'); return; }
     for (const o of rows) await card(o);
     return;
@@ -323,7 +325,7 @@ export async function handleOrdersBotUpdate(env, u) {
       await ownerPanel(env, mm[1] === 'all' ? 'orders' : mm[1], mm[1] === 'all' ? 'all' : '', say);
       return;
     }
-    const m = String(cq.data || '').match(/^(ok|mn|bm|no|mp|mr|dp|dn|dd|dr|rb|rq|rx):([A-Z0-9-]{4,20})$/);
+    const m = String(cq.data || '').match(/^(ok|mn|bm|no|mp|mr|dp|dn|dd|dr|rb|rq|rx|rf):([A-Z0-9-]{4,20})$/);
     if (!m || !adm || String(cq.from.id) !== adm) { await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id }, 10000, token); return; }
     await adminAction(env, cq, m[1], m[2], token);
   } catch (e) { console.log('orders bot error', String(e && e.stack || e).slice(0, 300)); try { await notify(env, '⚠️ Ошибка бота заказов: ' + String(e && e.message || e).slice(0, 200)); } catch (_) {} }
@@ -370,7 +372,7 @@ async function buyAccount(env, cq, id) {
     return send(env, chat, `<b>Покупка через гаранта</b>\n${esc(a.title)}, ${money2(a.price)} сом.\n\nОткройте страницу сделки: там реквизиты для оплаты. После вашей оплаты и моего подтверждения на этой же странице появятся логин и пароль. Войдите в аккаунт и нажмите «Зашёл, подтверждаю». Деньги продавцу мы переводим только через 72 часа после вашего подтверждения.\n\n⚠️ Сохраните ссылку, она личная.`, { reply_markup: { inline_keyboard: [[{ text: '🛡 Открыть страницу сделки', url: link }], [btn('« К списку', 'acc')]] } });
   }
   if (dl.status && dl.status !== 400) return send(env, chat, '⚠️ ' + esc(dl.error), { reply_markup: kb([[btn('« К списку', 'acc')]]) });
-  await notify(env, `🛒 Покупатель ${who} (id ${chat}) хочет аккаунт №${a.id}: ${a.title} за ${a.price} сом. Напишите ему и проведите сделку через гаранта.`);
+  if (await hit(env, 'buy:' + chat, 3, 3600000)) await notify(env, `🛒 Покупатель ${who} (id ${chat}) хочет аккаунт №${a.id}: ${a.title} за ${a.price} сом. Напишите ему и проведите сделку через гаранта.`);
   const wa = 'https://wa.me/996555920204?text=' + encodeURIComponent(`Здравствуйте! Хочу купить аккаунт №${a.id}: ${a.title}, ${a.price} сом (diamond.kg)`);
   await send(env, chat, `<b>Заявка отправлена</b>\nАккаунт: ${esc(a.title)}, ${money2(a.price)} сом.\n\nКак проходит сделка:\n1. Мы свяжемся с вами и пришлём реквизиты.\n2. Вы переводите сумму гаранту (Diamond.kg), деньги держим у себя.\n3. Продавец передаёт аккаунт, вы проверяете.\n4. Мы переводим деньги продавцу.\n\nХотите ускорить, напишите нам напрямую.`, { reply_markup: { inline_keyboard: [[{ text: '📲 Написать в WhatsApp', url: wa }], [btn('« К списку', 'acc')]] } });
 }
@@ -435,7 +437,7 @@ async function createAndAskPhotos(env, chat, st, from, contact) {
   const S = st.sell;
   const r = await createOffer(env, { tg_chat: chat, tg_user: from.username ? '@' + from.username : '' }, { game: S.game, title: S.title, price: S.price, description: S.desc || '', contact, login_method: (S.login || '').split(/[,:]/)[0].slice(0, 40), login: S.login, password: S.pass, bindings: S.bind, payout: S.payout });
   if (r.error) { await send(env, chat, '⚠️ ' + esc(r.error)); return; }
-  S.code = r.code; S.secret = r.secret; st.step = 'sph'; await setSt(env, chat, st);
+  st.sell = { code: r.code, secret: r.secret }; st.step = 'sph'; await setSt(env, chat, st);
   return send(env, chat, 'Теперь пришлите <b>фото аккаунта</b> (скриншоты профиля, героев, скинов), от 1 до 6. Отправляйте как обычные фото. Когда закончите, нажмите «Готово».', { reply_markup: kb([CANCEL]) });
 }
 async function onSellCallback(env, cq, d, st) {
@@ -457,6 +459,7 @@ async function onSellCallback(env, cq, d, st) {
 // ---------- точки входа ----------
 async function onCallback(env, cq) {
   const chat = cq.message && cq.message.chat.id, mid = cq.message && cq.message.message_id, d = String(cq.data || '');
+  if (!cq.message || cq.message.chat.type !== 'private') return;   // нажатие можно подделать и под постом канала
   const adm = String(env.TELEGRAM_CHAT_ID || '');
   { const rf = d.match(/^rf([bq]):([A-Z0-9-]{4,20})$/);
     if (rf && chat) {

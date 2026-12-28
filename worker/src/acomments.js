@@ -1,6 +1,7 @@
 // Комментарии покупателей к объявлениям в разделе «Аккаунты».
 // Публикуются после одобрения владельцем (status: pending -> approved | hidden), как отзывы.
 import { notify } from './notify.js';
+import { ipNet } from './blocklist.js';
 
 const clean = (v, n) => String(v == null ? '' : v).replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 // ссылки и контакты в комментариях запрещены: иначе обойдут гаранта и увезут покупателя
@@ -15,7 +16,7 @@ export async function ensureCommentsTable(env) {
 }
 
 async function hashIp(ip) {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('acm:' + String(ip || 'x')));
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('acm:' + ipNet(ip)));
   return [...new Uint8Array(d)].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
 }
 

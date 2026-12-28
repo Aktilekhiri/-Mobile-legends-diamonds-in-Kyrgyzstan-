@@ -86,7 +86,7 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
   const dead = new Set(); // тип, для которого поиск пути в этом запуске уже не удался: не повторяем (лимит запросов Workers)
   const off = await getJson(env, 'avail_off'), miss = await getJson(env, 'avail_miss'), forced = await getJson(env, 'avail_forced');
   const msgs = [];
-  const warned = await getJson(env, 'cost_warn'), drift = [];
+  const warned = await getJson(env, 'cost_warn'), drift = [], jumps = [];
   const sale = now < SUP_SALE_UNTIL, promo = sale ? await getJson(env, 'promo') : {}, base = sale ? await getJson(env, 'promo_base') : {}, promoMsgs = [];
   for (const c of pick) {
     let res;
@@ -115,7 +115,10 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
       if (!(p.cost > 0) || !res.prices || absentKeys.has(p.key) || !p.offers.every(o => res.prices.has(o))) continue;
       const live = Math.round(p.offers.reduce((a, o) => a + res.prices.get(o), 0) * 10000) / 10000;
       const r = live / p.cost;
-      if (r < 0.5 || r > 2) continue; // неправдоподобно: скорее сбой чтения
+      if (r < 0.5 || r > 2) {   // неправдоподобно: себестоимость сами не меняем, но и не молчим
+        if (!force && warned['x|' + p.ck] !== live) { warned['x|' + p.ck] = live; jumps.push(`⚠️ ${p.key}: у FazerCards $${live}, у нас записано $${p.cost}${p.kgs > 0 && live > p.cost ? ` (на сайте ${p.kgs} сом, возможен убыток)` : ''}`); }
+        continue;
+      }
       if (sale && p.kgs > 0) {   // акция: скидка, если поставщик подешевел от себестоимости на начало акции
         if (base[p.ck] == null) base[p.ck] = p.cost;
         // скидка на тот же процент, на который подешевел поставщик (кратно 5 вниз), но не ниже формулы
@@ -136,6 +139,7 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
     catch (e) { for (const d of drift) delete warned[d.ck]; drift.length = 0; await notify(env, '⚠️ Не удалось записать новую себестоимость в базу: ' + String(e.message || e).slice(0, 300) + '. Повторю при следующей проверке.'); }
   }
   await setMeta(env, 'cost_warn', JSON.stringify(warned));
+  if (jumps.length) await notify(env, ('Цена поставщика отличается от нашей больше чем в 2 раза. Сам не меняю, скажите Клоду проверить:\n' + jumps.join('\n')).slice(0, 3500));
   if (sale) { await setMeta(env, 'promo', JSON.stringify(promo)); await setMeta(env, 'promo_base', JSON.stringify(base)); promoCache = promo; promoAt = Date.now(); }
   if (promoMsgs.length && !force) await notify(env, ('Акция вслед за FazerCards (до 7 декабря):\n' + promoMsgs.join('\n')).slice(0, 3500));
   if (msgs.length) await notify(env, msgs.join('\n').slice(0, 3500));

@@ -4,7 +4,6 @@ import { notify } from './notify.js';
 import { createOrder, confirmOrder, orderCard } from './orders.js';
 import { createFinikPayment, finikReady } from './finik.js';
 import { ensureWallet, balanceOf, credit, debit, history, ownerLabel, ownerForTg, tellOwner } from './ledger.js';
-import { esc } from './tgapi.js';
 import { makeSession, ensureUsersTable } from './auth.js';
 
 const SITE = 'https://diamond.kg/';
@@ -41,7 +40,7 @@ export async function startTopup(env, owner, amount, tgChat) {
 }
 
 // Вызывается из вебхука Finik, когда paymentId — это пополнение (TU…). Возвращает true, если платёж был пополнением.
-export async function handleTopupPayment(env, paymentId, paid, txId) {
+export async function handleTopupPayment(env, paymentId, paid, txId, again = false) {
   if (!/^TU[A-Z0-9]{8}$/.test(paymentId)) return false;
   await ensureWallet(env);
   const t = await env.DB.prepare('SELECT * FROM wallet_topups WHERE id = ?').bind(paymentId).first();
@@ -55,6 +54,10 @@ export async function handleTopupPayment(env, paymentId, paid, txId) {
     const rb = bonus > 0 ? await credit(env, t.owner, bonus, 'topup_bonus', t.id, `Бонус за пополнение ${t.amount} сом`) : null;
     const bal = rb && rb.ok ? rb.balance : r.balance;
     await tellOwner(env, t.owner, `💰 <b>Баланс пополнен на ${t.amount} сом</b>${rb && rb.ok && !rb.dup ? `\n🎁 Бонус за пополнение: +${bonus} сом` : ''}\nСейчас на балансе ${bal} сом.`);
+  }
+  if (r.ok && r.dup && !again) { // тот же счёт оплатили второй раз
+    await credit(env, t.owner, paid, 'topup', t.id + ':' + txId, 'Повторная оплата пополнения');
+    await notify(env, `💰 Пополнение ${t.id} оплачено повторно: ещё +${paid} сом клиенту (${await ownerLabel(env, t.owner)}).`);
   }
   return true;
 }
@@ -79,13 +82,15 @@ export async function startWalletOrder(env, ip, b, owner, userId, tg) {
   const who = await ownerLabel(env, owner);
   await notify(env, `💰 Заказ ${o.id} оплачен с баланса (${who})\n${orderCard(o)}\n⏳ Выдаю автоматически.`);
   const c = await confirmOrder(env, o.id);
-  if (c.error && !c.hold) await notify(env, `⚠️ Заказ ${o.id} оплачен с баланса, но авто-выдача не удалась: ${c.error}. Выдайте вручную в админке (или верните деньги на баланс кнопкой «Начислить»).`);
+  if (c.error && !c.hold) await notify(env, `⚠️ Заказ ${o.id} оплачен с баланса, но авто-выдача не удалась: ${c.error}. Выдайте вручную или верните деньги на баланс кнопкой под заказом.`);
   return { id: r.id, secret: r.secret, balance: d.balance };
 }
 
 // ---------- привязка Telegram к аккаунту сайта ----------
 export async function makeLinkCode(env, sub) {
   await ensureWallet(env);
+  const u = await env.DB.prepare('SELECT email, (SELECT 1 FROM tg_links WHERE user_id = users.id LIMIT 1) AS l FROM users WHERE id = ?').bind(sub).first();
+  if (!u || !u.email || u.l) return { error: 'Telegram уже привязан. Чтобы сменить, напишите в поддержку.', status: 409 };
   const code = rnd(8);
   await env.DB.prepare('DELETE FROM tg_link_codes WHERE user_id = ? OR exp < ?').bind(sub, Date.now()).run();
   await env.DB.prepare('INSERT INTO tg_link_codes (code, user_id, exp) VALUES (?,?,?)').bind(code, sub, Date.now() + 15 * 60000).run();
@@ -95,12 +100,21 @@ export async function makeLinkCode(env, sub) {
 // Привязка чата к аккаунту сайта; баланс, накопленный в боте до привязки, переносим в общий кошелёк
 async function linkChat(env, chat, userId) {
   await env.DB.prepare('INSERT INTO tg_links (tg_chat, user_id, created_at) VALUES (?,?,?) ON CONFLICT(tg_chat) DO UPDATE SET user_id = excluded.user_id, created_at = excluded.created_at').bind(chat, userId, Date.now()).run();
-  const old = await balanceOf(env, 'tg:' + chat);
-  if (old > 0) {
-    const ref = 'L' + chat + '-' + Date.now();
-    const d = await debit(env, 'tg:' + chat, old, 'link-out', ref, 'Перенос в аккаунт сайта');
-    if (d.ok) await credit(env, 'g:' + userId, old, 'link-in', ref, 'Перенос из Telegram');
+  const to = 'g:' + userId;
+  for (const from of ['tg:' + chat, 'g:99' + chat]) {   // 99… = аккаунт входа через этот же Telegram
+    const bal = from === to ? 0 : await balanceOf(env, from), ref = 'L' + from + '-' + Date.now();
+    if (bal < 0) await env.DB.batch([   // долг переезжает вместе с клиентом
+      env.DB.prepare('INSERT INTO wallets (owner, balance, updated_at) VALUES (?,?,?) ON CONFLICT(owner) DO UPDATE SET balance = balance + excluded.balance').bind(to, bal, Date.now()),
+      env.DB.prepare('UPDATE wallets SET balance = 0 WHERE owner = ?').bind(from),
+      env.DB.prepare("INSERT INTO wallet_tx (owner, amount, kind, ref, note, created_at) VALUES (?1,-?3,'debt-out',?4,'',?5),(?2,?3,'debt-in',?4,'Перенос долга',?5)").bind(from, to, bal, ref, Date.now()),
+    ]);
+    if (from !== to) for (const t of ['debts', 'wallet_topups']) { try { await env.DB.prepare(`UPDATE ${t} SET owner = ? WHERE owner = ?`).bind(to, from).run(); } catch (e) { /* таблицы ещё нет */ } }   // долги и неоплаченные пополнения идут следом
+    if (bal <= 0) continue;
+    const e = await env.DB.prepare("SELECT COALESCE(SUM(amount),0) AS s FROM wallet_tx WHERE owner = ? AND NOT (kind IN ('admin','manual') AND amount > 0)").bind(from).first();
+    const d = await debit(env, from, bal, 'link-out', ref, 'Перенос в аккаунт сайта');
+    if (d.ok) await credit(env, to, bal, Number(e.s) < bal ? 'manual' : 'link-in', ref, 'Перенос из Telegram');   // начисленное вручную остаётся «ручным» и ждёт владельца
   }
+  if (userId !== '99' + chat) await env.DB.prepare('UPDATE orders SET user_id = ? WHERE user_id = ?').bind(userId, '99' + chat).run();
 }
 
 // Вход через Telegram Login Widget: подпись = HMAC-SHA256(данные, SHA256(токен бота)). Аккаунт: уже привязанный чат или новый (id = '99' + Telegram ID).
@@ -142,59 +156,11 @@ export async function linkTelegram(env, chat, code) {
   await ensureWallet(env);
   const row = await env.DB.prepare('SELECT user_id, exp FROM tg_link_codes WHERE code = ?').bind(String(code || '').toUpperCase()).first();
   if (!row || row.exp < Date.now()) return { error: 'Код не подошёл или устарел. Получите новый на сайте: Профиль → «Привязать Telegram».' };
-  await env.DB.prepare('DELETE FROM tg_link_codes WHERE code = ?').bind(String(code).toUpperCase()).run();
+  const ban = await env.DB.prepare("SELECT 1 AS x FROM blacklist WHERE kind = 'owner' AND value IN (?,?)").bind('tg:' + chat, 'g:99' + chat).first().catch(() => null);
+  const del = await env.DB.prepare('DELETE FROM tg_link_codes WHERE code = ?').bind(String(code).toUpperCase()).run();
+  if (ban || !del.meta.changes) return { error: 'Привязка невозможна. Напишите в поддержку.' };
   await linkChat(env, chat, row.user_id);
   return { ok: true, label: await ownerLabel(env, 'g:' + row.user_id), balance: await balanceOf(env, 'g:' + row.user_id) };
 }
 
 export { ownerForTg };
-
-// ---------- админка ----------
-export async function adminWallets(env, q) {
-  await ensureWallet(env);
-  q = String(q || '').trim().toLowerCase();
-  const { results: ws } = await env.DB.prepare('SELECT owner, balance, updated_at FROM wallets ORDER BY balance DESC, updated_at DESC LIMIT 300').all();
-  const map = new Map();
-  for (const w of ws) map.set(w.owner, { owner: w.owner, balance: Number(w.balance), updated_at: w.updated_at });
-  if (q) {
-    const like = '%' + q.replace(/[%_]/g, '') + '%';
-    const { results: us } = await env.DB.prepare('SELECT id FROM users WHERE lower(email) LIKE ? OR lower(name) LIKE ? LIMIT 30').bind(like, like).all();
-    for (const u of us) if (!map.has('g:' + u.id)) map.set('g:' + u.id, { owner: 'g:' + u.id, balance: 0, updated_at: 0 });
-  }
-  const out = [];
-  for (const w of map.values()) {
-    w.label = await ownerLabel(env, w.owner);
-    if (q && !w.label.toLowerCase().includes(q) && !w.owner.toLowerCase().includes(q)) continue;
-    out.push(w);
-  }
-  return { wallets: out.slice(0, 100) };
-}
-
-export async function adminWalletHistory(env, owner) {
-  await ensureWallet(env);
-  if (!/^(g:\d{5,40}|tg:\d{3,20})$/.test(owner)) return { error: 'Неверный владелец', status: 400 };
-  return { owner, label: await ownerLabel(env, owner), balance: await balanceOf(env, owner), history: await history(env, owner, 50) };
-}
-
-// op: withdraw (вывод: списать и записать, куда перевести) | credit (начислить) | debit (списать)
-export async function adminWalletOp(env, b) {
-  const owner = String(b.owner || ''), op = String(b.op || ''), amount = Math.floor(Number(b.amount) || 0), note = String(b.note || '').slice(0, 200);
-  if (!/^(g:\d{5,40}|tg:\d{3,20})$/.test(owner)) return { error: 'Неверный владелец', status: 400 };
-  if (!(amount > 0) || amount > 1000000) return { error: 'Укажите сумму', status: 400 };
-  if (!['withdraw', 'credit', 'debit'].includes(op)) return { error: 'Неверная операция', status: 400 };
-  await ensureWallet(env);
-  const who = await ownerLabel(env, owner), ref = 'A' + Date.now() + rnd(4);
-  if (op === 'credit') {
-    const r = await credit(env, owner, amount, 'admin', ref, note || 'Начисление администратором');
-    await tellOwner(env, owner, `💰 <b>На ваш баланс зачислено ${amount} сом</b>${note ? '\n' + esc(note) : ''}\nСейчас на балансе ${r.balance} сом.`);
-    await notify(env, `🛡 Начисление админом: ${amount} сом клиенту ${who}. Если это были не вы, смените ADMIN_PASSWORD и TOKEN_SECRET.`);
-    return { ok: true, balance: r.balance };
-  }
-  const d = await debit(env, owner, amount, op === 'withdraw' ? 'withdraw' : 'admin', ref, note || (op === 'withdraw' ? 'Вывод' : 'Списание администратором'));
-  if (!d.ok) return { error: `Недостаточно средств на балансе (${d.balance} сом)`, status: 409 };
-  if (op === 'withdraw') {
-    await notify(env, `💸 Вывод с баланса: ${amount} сом, клиент ${who}.\nКуда перевести: ${note || '—'}\nОстаток на балансе: ${d.balance} сом.`);
-    await tellOwner(env, owner, `💸 <b>Вывод ${amount} сом оформлен</b>\nДеньги отправим на указанные вами реквизиты. Остаток на балансе: ${d.balance} сом.`);
-  }
-  return { ok: true, balance: d.balance };
-}

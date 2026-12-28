@@ -7,6 +7,7 @@ import { marketHint } from './competitors.js';
 import { notify } from './notify.js';
 import { send } from './tgapi.js';
 import { handleTopupPayment } from './wallet.js';
+import { credit, ownerForOrder, tellOwner } from './ledger.js';
 
 const PROD_BASE = 'https://api.acquiring.averspay.kg';
 const SITE = 'https://diamond.kg/';
@@ -84,10 +85,10 @@ async function ensure(env) {
 }
 
 // POST /api/orders/finik — как обычный заказ, но сразу возвращает ссылку на оплату
-export async function startFinikOrder(env, ip, b, userId) {
+export async function startFinikOrder(env, ip, b, userId, opts) {
   if (!finikReady(env)) return { error: 'Оплата через Finik пока не включена', status: 503 };
   await ensure(env);
-  const r = await createOrder(env, ip, { ...b, method: 'Finik', deferNotify: true }, userId);
+  const r = await createOrder(env, ip, { ...b, method: 'Finik', deferNotify: true }, userId, opts);
   if (r.error) return r;
   const o = await env.DB.prepare('SELECT id, pkg, pkg_label, price_kgs FROM orders WHERE id = ?').bind(r.id).first();
   const back = SITE + '?order=' + encodeURIComponent(r.id) + '&s=' + encodeURIComponent(r.secret);
@@ -129,6 +130,7 @@ export async function finikWebhook(env, req) {
   if (!ins.meta.changes) {
     // повтор вебхука: обычно просто игнорируем, но если в прошлый раз выдача по какой-то причине не прошла
     // (заказ так и остался «new») — пользуемся этим повтором, чтобы довыдать, а не молчать до следующего сбоя
+    if (await handleTopupPayment(env, orderId, Number(body.amount) || 0, tx, true)) return { status: 200, body: 'duplicate' };
     const oo = await env.DB.prepare('SELECT status FROM orders WHERE id = ?').bind(orderId).first().catch(() => null);
     if (oo && oo.status === 'new') {
       const r = await confirmOrder(env, orderId);
@@ -144,13 +146,21 @@ export async function finikWebhook(env, req) {
   if (!o) { await notify(env, `⚠️ Finik: пришла оплата ${body.amount} сом по неизвестному заказу ${orderId} (транзакция ${tx}). Проверьте в кабинете Finik.`); return { status: 200, body: 'ok' }; }
   const paid = Number(body.amount) || 0;
   if (paid + 0.001 < o.price_kgs) { await notify(env, `⚠️ Finik: заказ ${o.id} оплачен не полностью: ${paid} из ${o.price_kgs} сом. Заказ НЕ выдан, разберитесь вручную.`); return { status: 200, body: 'ok' }; }
+  const was = await env.DB.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM finik_payments WHERE order_id = ? AND tx_id != ?').bind(o.id, tx).first();
+  const owner = !['new', 'manual'].includes(o.status) || was.s + 0.01 >= o.price_kgs ? await ownerForOrder(env, o) : null;
+  if (owner) { // заказ уже закрыт или оплачен раньше: деньги клиента не теряем, кладём на баланс
+    const r = await credit(env, owner, paid, 'refund', 'FP' + tx, 'Лишняя оплата · заказ ' + o.id);
+    await notify(env, `💳 Finik: ${paid} сом по заказу ${o.id} (статус «${o.status}») пришли лишними, зачислил на баланс клиента.`);
+    await tellOwner(env, owner, `💰 Оплата ${paid} сом по заказу ${o.id} пришла, когда он уже был закрыт. Деньги на вашем балансе: ${r.balance} сом.`);
+    return { status: 200, body: 'ok' };
+  }
   const fee = Math.round(o.price_kgs * Number(env.FINIK_FEE_PCT || 0.02) * 100) / 100;
   await env.DB.prepare('UPDATE orders SET fee_kgs = ?, updated_at = ? WHERE id = ?').bind(fee, Date.now(), o.id).run();
 
   if (o.status === 'new') {
     await notify(env, `💳 Заказ ${o.id} оплачен (Finik)\n${orderCard({ ...o, fee_kgs: fee })}\n⏳ Выдаю автоматически.`);
     const r = await confirmOrder(env, o.id);
-    if (r.error && !r.hold) await notify(env, `⚠️ Заказ ${o.id} оплачен, но авто-выдача не удалась: ${r.error}. Выдайте вручную в админке.`);
+    if (r.error && !r.hold) await notify(env, `⚠️ Заказ ${o.id} оплачен, но авто-выдача не удалась: ${r.error}. Выдайте вручную и нажмите кнопку под заказом.`);
   } else {
     { const oo = { ...o, fee_kgs: fee }; await notify(env, `💳 Finik: заказ ${o.id} оплачен, статус «${o.status}»\n${orderCard(oo)}${marketHint(oo).text}\n${o.status === 'manual' ? 'Выдайте вручную и нажмите «Выдано вручную».' : 'Авто-выдача невозможна: выдайте вручную или верните деньги.'}`, adminButtons(oo)); }
   }
@@ -161,7 +171,7 @@ export async function finikWebhook(env, req) {
 export async function cleanupFinik(env) {
   if (!finikReady(env)) return;
   await ensure(env);
-  const where = "method = 'Finik' AND status IN ('new','manual') AND created_at < ? AND NOT EXISTS (SELECT 1 FROM finik_payments p WHERE p.order_id = orders.id)";
+  const where = "method = 'Finik' AND status IN ('new','manual') AND created_at < ? AND COALESCE(pay_exp,0) < " + (Date.now() - 300000) + " AND NOT EXISTS (SELECT 1 FROM finik_payments p WHERE p.order_id = orders.id)";
   const lim = Date.now() - (PAY_MIN + 5) * 60 * 1000;
   let tg = [];
   try { tg = (await env.DB.prepare('SELECT id, tg_chat FROM orders WHERE ' + where + ' AND tg_chat IS NOT NULL AND tg_chat != 0').bind(lim).all()).results; } catch (e) { /* не критично */ }

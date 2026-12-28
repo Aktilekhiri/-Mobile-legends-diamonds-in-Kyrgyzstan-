@@ -75,7 +75,7 @@ function safeEqual(a, b) {
 // Токен сессии: u1.<sub>.<exp>.<подпись>. Подписываем с префиксом, чтобы он не подошёл как токен админки.
 // Ключ подписи токенов: отдельный случайный секрет TOKEN_SECRET (не короче 32 символов). Раньше ключом был ADMIN_PASSWORD:
 // подпись из токена клиента позволяла подобрать слабый пароль админки офлайн (инцидент 13.12.2026).
-export const tokenKey = env => (env && typeof env.TOKEN_SECRET === 'string' && env.TOKEN_SECRET.length >= 32) ? env.TOKEN_SECRET : null;
+export const tokenKey = env => (env && typeof env.TOKEN_SECRET === 'string' && env.TOKEN_SECRET.trim().length >= 32 && env.TOKEN_SECRET !== env.ADMIN_PASSWORD) ? env.TOKEN_SECRET : null;
 export async function makeSession(env, sub) {
   if (!tokenKey(env)) throw new Error('TOKEN_SECRET не задан');
   const exp = String(Date.now() + SESSION_DAYS * 86400000);
@@ -87,13 +87,19 @@ export async function userFromRequest(req, env) {
   const t = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   const [v, sub, exp, sig] = t.split('.');
   if (v !== 'u1' || !sub || !exp || !sig || !/^\d{5,40}$/.test(sub) || Number(exp) < Date.now()) return null;
-  return safeEqual(sig, await hmac(tokenKey(env), 'user:' + sub + ':' + exp)) ? sub : null;
+  if (!safeEqual(sig, await hmac(tokenKey(env), 'user:' + sub + ':' + exp))) return null;
+  await ensureUsersTable(env);
+  // sess_from: все входы раньше этого времени отозваны (UPDATE users SET sess_from = <сейчас, мс> WHERE id = …)
+  const u = await env.DB.prepare('SELECT sess_from FROM users WHERE id = ?').bind(sub).first();
+  return u && Number(exp) - SESSION_DAYS * 86400000 >= u.sess_from ? sub : null;
 }
 
 let waCol = false;
 export async function ensureUsersTable(env) {
+  if (waCol) return;
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL DEFAULT \'\', name TEXT NOT NULL DEFAULT \'\', picture TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL, last_login INTEGER NOT NULL)').run();
-  if (!waCol) { try { await env.DB.prepare('ALTER TABLE users ADD COLUMN wa_phone TEXT NOT NULL DEFAULT \'\'').run(); } catch (e) { /* уже есть */ } waCol = true; }
+  for (const c of ["wa_phone TEXT NOT NULL DEFAULT ''", 'sess_from INTEGER NOT NULL DEFAULT 0']) { try { await env.DB.prepare('ALTER TABLE users ADD COLUMN ' + c).run(); } catch (e) { /* уже есть */ } }
+  waCol = true;
 }
 
 // Номер WhatsApp: 9 цифр местного номера (700123456) → 996700123456; иначе международный, 10–15 цифр.
@@ -139,10 +145,10 @@ export async function listMyOrders(env, sub) {
   await ensureReviewsTable(env);
   if (!payCols) { for (const c of ['pay_url TEXT', 'pay_exp INTEGER', 'refund_req TEXT', 'refund_req_at INTEGER']) { try { await env.DB.prepare('ALTER TABLE orders ADD COLUMN ' + c).run(); } catch (e) { /* уже есть */ } } payCols = true; }
   const { results } = await env.DB.prepare(
-    'SELECT id, created_at, confirmed_at, refund_req, region, pkg, pkg_label, price_kgs, method, status, player_id, server_id, delivery, pay_url, pay_exp, (SELECT 1 FROM reviews r WHERE r.order_id = orders.id) AS reviewed FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 100'
+    'SELECT id, created_at, confirmed_at, refund_req, region, pkg, pkg_label, price_kgs, method, status, player_id, server_id, delivery, pay_url, pay_exp, fail_reason, (SELECT 1 FROM reviews r WHERE r.order_id = orders.id) AS reviewed FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 100'
   ).bind(sub).all();
   const now = Date.now();
-  for (const o of results) { if (!(o.status === 'new' && o.pay_url && o.pay_exp > now)) { o.pay_url = null; } }   // ссылка нужна только пока заказ ждёт оплаты и время не вышло
+  for (const o of results) { const held = /^\[hold\]/.test(o.fail_reason || ''); delete o.fail_reason; if (held || !(o.status === 'new' && o.pay_url && o.pay_exp > now)) { o.pay_url = null; } }   // ссылка нужна только пока заказ ждёт оплаты и время не вышло
   return { orders: results };
 }
 

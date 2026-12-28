@@ -62,6 +62,10 @@ export async function handleTopupPayment(env, paymentId, paid, txId) {
 // ---------- оплата заказа с баланса ----------
 export async function startWalletOrder(env, ip, b, owner, userId, tg) {
   await ensureWallet(env);
+  // блэклист по аккаунту (инцидент 28.12.2026: взлом админки, заказы с баланса шли без телефона)
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS blacklist (kind TEXT NOT NULL, value TEXT NOT NULL, reason TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL, PRIMARY KEY (kind, value))').run();
+  const blOwner = await env.DB.prepare("SELECT 1 AS x FROM blacklist WHERE kind = 'owner' AND value = ?").bind(owner).first();
+  if (blOwner) return { error: 'Заказы с баланса для этого аккаунта отключены', status: 403 };
   const r = await createOrder(env, ip, { ...b, method: 'Баланс', deferNotify: true }, userId);
   if (r.error) return r;
   // заказ из Telegram: чат записываем до выдачи, чтобы сообщение о выдаче дошло

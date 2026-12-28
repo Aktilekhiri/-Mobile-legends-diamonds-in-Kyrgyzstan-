@@ -115,6 +115,14 @@ export async function finikWebhook(env, req) {
   await ensure(env);
   const status = String(body.status || '').toLowerCase();
   if (!['success', 'succeeded'].includes(status)) return { status: 200, body: 'ignored' };
+  // Finik подписывает вебхуки ВСЕХ магазинов одним ключом: подпись доказывает, что платёж настоящий, но не что деньги пришли нам.
+  // Поэтому сверяем счёт получателя. finik_acc в meta показывает, присылает ли Finik это поле (yes/no).
+  const acc = body.data && body.data.accountId;
+  try { await env.DB.prepare("INSERT INTO meta (k, v) VALUES ('finik_acc', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(acc ? 'yes' : 'no').run(); } catch (e) { /* не критично */ }
+  if (acc && String(acc).trim() !== String(env.FINIK_ACCOUNT_ID).trim()) {
+    await notify(env, `🛑 Finik: платёж ${Number(body.amount) || 0} сом (№${String((body.fields || {}).paymentId || '?').slice(0, 20)}) пришёл на ЧУЖОЙ счёт. Заказ не выдан, баланс не пополнен. Если это ваш обычный платёж, сразу напишите Клоду.`);
+    return { status: 200, body: 'foreign account' };
+  }
   const f = body.fields || {}, orderId = String(f.paymentId || '').slice(0, 20), tx = String(body.transactionId || body.id || '');
   if (!orderId || !tx) return { status: 200, body: 'no ids' };
   const ins = await env.DB.prepare('INSERT OR IGNORE INTO finik_payments (tx_id, order_id, amount, status, created_at) VALUES (?,?,?,?,?)').bind(tx, orderId, Number(body.amount) || 0, status, Date.now()).run();
@@ -124,7 +132,7 @@ export async function finikWebhook(env, req) {
     const oo = await env.DB.prepare('SELECT status FROM orders WHERE id = ?').bind(orderId).first().catch(() => null);
     if (oo && oo.status === 'new') {
       const r = await confirmOrder(env, orderId);
-      if (r.error) await notify(env, `⚠️ Заказ ${orderId}: повторный вебхук Finik — выдача всё ещё не удаётся (${r.error}).`);
+      if (r.error && !r.hold) await notify(env, `⚠️ Заказ ${orderId}: повторный вебхук Finik — выдача всё ещё не удаётся (${r.error}).`);
     }
     return { status: 200, body: 'duplicate' };
   }
@@ -142,7 +150,7 @@ export async function finikWebhook(env, req) {
   if (o.status === 'new') {
     await notify(env, `💳 Заказ ${o.id} оплачен (Finik)\n${orderCard({ ...o, fee_kgs: fee })}\n⏳ Выдаю автоматически.`);
     const r = await confirmOrder(env, o.id);
-    if (r.error) await notify(env, `⚠️ Заказ ${o.id} оплачен, но авто-выдача не удалась: ${r.error}. Выдайте вручную в админке.`);
+    if (r.error && !r.hold) await notify(env, `⚠️ Заказ ${o.id} оплачен, но авто-выдача не удалась: ${r.error}. Выдайте вручную в админке.`);
   } else {
     { const oo = { ...o, fee_kgs: fee }; await notify(env, `💳 Finik: заказ ${o.id} оплачен, статус «${o.status}»\n${orderCard(oo)}${marketHint(oo).text}\n${o.status === 'manual' ? 'Выдайте вручную и нажмите «Выдано вручную».' : 'Авто-выдача невозможна: выдайте вручную или верните деньги.'}`, adminButtons(oo)); }
   }
@@ -179,6 +187,7 @@ export async function retryStuckFinikOrders(env) {
   ).bind(Date.now() - 60000).all();
   for (const row of results || []) {
     const r = await confirmOrder(env, row.id);
+    if (r.hold) continue; // придержан, владельцу уже написали
     await notify(env, r.error
       ? `⚠️ Заказ ${row.id}: оплата была, но выдача зависла — авто-восстановление тоже не удалось (${r.error}). Проверьте вручную.`
       : `🔁 Заказ ${row.id}: оплата была, но выдача зависла (сбой вебхука) — довыдал автоматически по защите от сбоев.`);

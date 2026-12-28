@@ -1,5 +1,14 @@
 // Блокировка IP (инцидент 28.12.2026: сканер слал SQL-инъекции и фейковые объявления/отзывы).
 // Пустой список = никого не блокируем. Добавление — только через blockIp() по явной просьбе.
+// Один клиент IPv6 владеет целой сетью /64: для лимитов считаем её одним адресом
+export function ipNet(ip) {
+  ip = String(ip || 'x');
+  if (!ip.includes(':')) return ip;
+  const [a, b = ''] = ip.toLowerCase().split('::'), l = a.split(':').filter(Boolean), r = b.split(':').filter(Boolean);
+  const full = ip.includes('::') ? [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r] : l;
+  return full.slice(0, 4).map(x => x.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
 let ready = false;
 async function ensure(env) {
   if (ready) return;

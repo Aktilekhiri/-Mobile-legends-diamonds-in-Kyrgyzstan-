@@ -5,6 +5,7 @@
 import { notify, notifyPhoto, defer } from './notify.js';
 import { tgApi, send, esc } from './tgapi.js';
 import { encryptJson } from './crypt.js';
+import { ipNet } from './blocklist.js';
 
 export const FEE = 0;
 // Наценка магазина по ступеням цены продавца
@@ -12,6 +13,7 @@ export function markup(p) { return p <= 1000 ? 100 : p <= 5000 ? 200 : p <= 1000
 export const GAMES = ['MLBB', 'PUBG', 'Free Fire', 'Genshin', 'Brawl Stars', 'Другая игра'];
 const MAX_PHOTOS = 6, MAX_PHOTO_BYTES = 450 * 1024, MAX_RECEIPT_BYTES = 1500 * 1024;
 const MIMES = ['image/jpeg', 'image/webp', 'image/png'];
+import { sniffImage } from './orders.js';
 const SITE = 'https://diamond.kg/';
 const clean = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 let ready = false;
@@ -38,6 +40,18 @@ function safeEq(a, b) {
   let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0;
 }
 
+// Из cron раз в сутки: брошенные черновики старше 2 дней (не отправленные на проверку) удаляем вместе с фото и данными входа
+export async function cleanupDrafts(env) {
+  const d = new Date(); if (d.getUTCHours() !== 22 || d.getUTCMinutes() !== 7) return;
+  await ensureMarket(env);
+  const old = "SELECT account_id FROM market_offers WHERE status = 'draft' AND updated_at < " + (Date.now() - 2 * 86400000);
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM photos WHERE account_id IN (${old})`),
+    env.DB.prepare(`DELETE FROM accounts WHERE status = 'hidden' AND id IN (${old})`),
+    env.DB.prepare(`DELETE FROM market_offers WHERE account_id IN (${old})`),
+  ]);
+}
+
 // ---------- подача объявления ----------
 // b: { game, title, price, description, contact }; who: { ip } или { tg_chat, tg_user }
 export async function createOffer(env, who, b) {
@@ -56,10 +70,13 @@ export async function createOffer(env, who, b) {
   if (payout.length < 5) return { error: 'Укажите, куда перевести деньги после сделки (номер Mbank или O!Банк)', status: 400 };
   let credsEnc; try { credsEnc = await encryptJson(env, cr); } catch (e) { return { error: 'Сервис временно недоступен', status: 503 }; }
   // защита от спама: не больше 5 объявлений в час с одного источника
-  const key = who.tg_chat ? ['tg_chat', who.tg_chat] : ['ip', who.ip || 'x'];
+  const key = who.tg_chat ? ['tg_chat', who.tg_chat] : ['ip', ipNet(who.ip)];
   const since = Date.now() - 3600000;
   const c = await env.DB.prepare(`SELECT COUNT(*) AS c FROM market_offers WHERE ${key[0]} = ? AND created_at > ?`).bind(key[1], since).first();
   if (c && c.c >= 5) return { error: 'Слишком много объявлений за час. Попробуйте позже.', status: 429 };
+  // общий предел за сутки (обычно 1–5): фото лежат в той же базе, что и заказы, её можно было забить мусором со сменой IP
+  const all = await env.DB.prepare('SELECT COUNT(*) AS c FROM market_offers WHERE created_at > ?').bind(Date.now() - 86400000).first();
+  if (all && all.c >= 40) return { error: 'Слишком много объявлений за час. Попробуйте позже.', status: 429 };
   const now = Date.now();
   const fullTitle = game === 'MLBB' ? title : game + ' · ' + title;
   const acc = await env.DB.prepare(
@@ -68,7 +85,7 @@ export async function createOffer(env, who, b) {
   ).bind(fullTitle, '', price + markup(price), '', 0, 0, 0, description, '', '', '', 'hidden', now, now, now).run();
   const code = 'AC' + rand(8, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), secret = rand(20, 'abcdef0123456789');
   await env.DB.prepare('INSERT INTO market_offers (code,account_id,secret,contact,tg_chat,tg_user,ip,status,created_at,updated_at,seller_price,creds_enc,payout_to) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(code, acc.meta.last_row_id, secret, contact, who.tg_chat || null, who.tg_user || null, who.ip || '', 'draft', now, now, price, credsEnc, payout).run();
+    .bind(code, acc.meta.last_row_id, secret, contact, who.tg_chat || null, who.tg_user || null, who.ip ? ipNet(who.ip) : '', 'draft', now, now, price, credsEnc, payout).run();
   return { ok: true, code, secret, seller_price: price, markup: markup(price), price: price + markup(price) };
 }
 
@@ -85,6 +102,8 @@ export async function addOfferPhoto(env, code, secret, mime, buf) {
   if (!['draft', 'review'].includes(o.status)) return { error: 'Объявление уже обработано', status: 409 };
   if (!MIMES.includes(mime)) return { error: 'Только JPEG, WebP или PNG', status: 400 };
   if (!buf.byteLength) return { error: 'Пустой файл', status: 400 };
+  mime = sniffImage(new Uint8Array(buf)); // тип по содержимому, а не по словам отправителя
+  if (!mime) return { error: 'Только JPEG, WebP или PNG', status: 400 };
   if (buf.byteLength > MAX_PHOTO_BYTES) return { error: 'Фото слишком большое (макс. 450 КБ)', status: 413 };
   const cnt = await env.DB.prepare('SELECT COUNT(*) AS c, COALESCE(MAX(pos),-1) AS mx FROM photos WHERE account_id = ?').bind(o.account_id).first();
   if (cnt.c >= MAX_PHOTOS) return { error: 'Максимум ' + MAX_PHOTOS + ' фото', status: 400 };

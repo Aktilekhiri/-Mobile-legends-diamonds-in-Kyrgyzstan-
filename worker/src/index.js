@@ -19,7 +19,7 @@ import { tgApi, webhookSecret } from './tgapi.js';
 import { defer, notify } from './notify.js';
 import { CATALOGS, loadCosts, refreshCosts } from './catalog.js';
 import { gamesdropProbe, checkPlayer, comparePrices, regionTest, gdSpeedTest } from './gamesdrop.js';
-import { postToChannel, ensureMarket, createOffer, addOfferPhoto, submitOffer, submitOfferReceipt } from './market.js';
+import { postToChannel, ensureMarket, cleanupDrafts, createOffer, addOfferPhoto, submitOffer, submitOfferReceipt } from './market.js';
 import { createDeal, viewDeal, dealPaid, dealConfirm, dealProblem, remindDeals } from './deals.js';
 import { startFinikOrder, finikWebhook, cleanupFinik, finikReady, retryStuckFinikOrders } from './finik.js';
 import { loginWithTelegram, walletInfo, startTopup, startWalletOrder, makeLinkCode, adminWallets, adminWalletHistory, adminWalletOp } from './wallet.js';
@@ -27,7 +27,7 @@ import { aiChat, aiReady } from './aichat.js';
 import { SHOP } from './shop_data.js';
 import { syncAvailability, offKeys, adminAvailability, adminForceOn, getPromo } from './avail.js';
 import { postComment, listComments, adminListComments, adminSetComment, deleteAccountComments } from './acomments.js';
-import { isBlockedIp } from './blocklist.js';
+import { isBlockedIp, ipNet } from './blocklist.js';
 import { wishInfo, addWish } from './wish.js';
 import { hasReview, submitReview, listPublicReviews, adminListReviews, adminSetReview, reactToReview, adminReplyReview, reviewBonusInfo } from './reviews.js';
 import { createOrder, saveReceipt, notifyWithoutReceipt, getReceipt, getOrderPublic, listOrders, countActionable, confirmOrder, refreshOrder, markRefunded, refundToBalance, markManualDone, cancelOrder, blacklistOrder, listBlacklist, addBlacklist, removeBlacklist, pollProcessing, handleWebhook, listRecentDeliveries, requestRefund } from './orders.js';
@@ -162,7 +162,7 @@ export default {
         const p = await env.DB.prepare('SELECT mime, data FROM photos WHERE id = ?').bind(Number(mm[1])).first();
         if (!p) return new Response('Not found', { status: 404, headers: cors(req) });
         return new Response(fromBase64(p.data), {
-          headers: { 'Content-Type': p.mime, 'Cache-Control': 'public, max-age=31536000, immutable', ...cors(req) },
+          headers: { 'Content-Type': p.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=31536000, immutable', ...cors(req) },
         });
       }
 
@@ -235,11 +235,8 @@ export default {
 
       // ----- заказы (публично) -----
       if (path === '/api/orders' && m === 'POST') {
-        const b = await req.json().catch(() => ({}));
-        const uid = await userFromRequest(req, env);
-        if (!uid) return err(req, 'Войдите через Google или Telegram, чтобы оформить заказ', 401);
-        const r = await createOrder(env, req.headers.get('CF-Connecting-IP') || '', b, uid);
-        return r.error ? err(req, r.error, r.status || 400) : json(req, r, 201);
+        // заказ «перевёл сам, вот чек» закрыт 28.12.2026: им не пользовались с ноября, а владельцу так можно было подсунуть неоплаченный заказ
+        return err(req, 'Оплатите заказ через QR или с баланса сайта. Обновите страницу.', 410);
       }
       // оплата через Finik: создаём заказ и возвращаем ссылку на страницу оплаты; вебхук подтверждает оплату сам
       if (path === '/api/orders/finik' && m === 'POST') {
@@ -264,15 +261,15 @@ export default {
         const r = await finikWebhook(env, req);
         return new Response(r.body, { status: r.status });
       }
-      // промокод розыгрыша: бесплатный Weekly Diamond Pass (одноразовые коды, срок в таблице promo_codes)
       if (path === '/api/check-id' && m === 'POST') {
         const b = await req.json().catch(() => ({}));
         // лимит в D1 (общий для всех инстансов): не более 40 проверок ID с IP за 10 минут, счётчик в promo_tries
         let cidBlock = false;
         try {
-          const cwho = 'cid:' + (req.headers.get('CF-Connecting-IP') || 'x').slice(0, 45), cnow = Date.now();
-          const ct = await env.DB.prepare('SELECT COUNT(*) AS c FROM promo_tries WHERE who = ? AND at > ?').bind(cwho, cnow - 600000).first();
-          if (ct && ct.c >= 40) cidBlock = true; else await env.DB.prepare('INSERT INTO promo_tries (who, at) VALUES (?, ?)').bind(cwho, cnow).run();
+          const cwho = 'cid:' + ipNet(req.headers.get('CF-Connecting-IP')), cnow = Date.now();
+          await env.DB.prepare('CREATE TABLE IF NOT EXISTS promo_tries (who TEXT NOT NULL, at INTEGER NOT NULL)').run();
+          const ct = await env.DB.prepare('INSERT INTO promo_tries (who, at) SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM promo_tries WHERE who = ?1 AND at > ?3) < 40').bind(cwho, cnow, cnow - 600000).run();
+          if (!ct.meta.changes) cidBlock = true;
           if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM promo_tries WHERE at < ?').bind(cnow - 86400000).run();
         } catch (e) { /* без таблицы не блокируем */ }
         const r = cidBlock ? { nick: null } : await checkPlayer(env, req.headers.get('CF-Connecting-IP') || 'anon', b);
@@ -286,10 +283,7 @@ export default {
       // промокоды розыгрыша убраны 28.12.2026 (вместе с веб-админкой): /api/promo/redeem больше нет
       mm = path.match(/^\/api\/orders\/([A-Z0-9-]{4,20})\/receipt$/);
       if (mm && m === 'POST') {
-        const len = Number(req.headers.get('Content-Length') || 0);
-        if (len > 1600 * 1024) return err(req, 'Файл слишком большой (макс. 1,5 МБ)', 413);
-        const r = await saveReceipt(env, mm[1], await req.arrayBuffer());
-        return r.error ? err(req, r.error, r.status || 400) : json(req, r);
+        return err(req, 'Чек не нужен: оплата через QR подтверждается сама', 410);
       }
       mm = path.match(/^\/api\/orders\/([A-Z0-9-]{4,20})\/refund-request$/);
       if (mm && m === 'POST') {
@@ -323,12 +317,11 @@ export default {
       }
       mm = path.match(/^\/api\/orders\/([A-Z0-9-]{4,20})\/notify$/);
       if (mm && m === 'POST') {
-        const r = await notifyWithoutReceipt(env, mm[1]);
-        return r.error ? err(req, r.error, r.status || 400) : json(req, r);
+        return err(req, 'Оплатите заказ через QR или с баланса сайта', 410);
       }
       mm = path.match(/^\/api\/orders\/([A-Z0-9-]{4,20})$/);
       if (mm && m === 'GET') {
-        const o = await getOrderPublic(env, mm[1], url.searchParams.get('s'));
+        const o = await getOrderPublic(env, mm[1], url.searchParams.get('s'), await userFromRequest(req, env));
         if (o) o.reviewed = await hasReview(env, mm[1]);
         return o ? json(req, o) : err(req, 'Заказ не найден', 404);
       }
@@ -635,6 +628,7 @@ export default {
     ctx.waitUntil(maybeRemindTaxes(env).catch(() => {}));
     ctx.waitUntil(remindDeals(env).catch(() => {}));
     ctx.waitUntil(cleanupFinik(env).catch(() => {}));
+    ctx.waitUntil(cleanupDrafts(env).catch(() => {}));
     ctx.waitUntil(retryStuckFinikOrders(env).catch(() => {}));
     ctx.waitUntil(ipaccRemind(env).catch(() => {}));
   },

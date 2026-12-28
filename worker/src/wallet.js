@@ -79,7 +79,7 @@ export async function startWalletOrder(env, ip, b, owner, userId, tg) {
   const who = await ownerLabel(env, owner);
   await notify(env, `💰 Заказ ${o.id} оплачен с баланса (${who})\n${orderCard(o)}\n⏳ Выдаю автоматически.`);
   const c = await confirmOrder(env, o.id);
-  if (c.error) await notify(env, `⚠️ Заказ ${o.id} оплачен с баланса, но авто-выдача не удалась: ${c.error}. Выдайте вручную в админке (или верните деньги на баланс кнопкой «Начислить»).`);
+  if (c.error && !c.hold) await notify(env, `⚠️ Заказ ${o.id} оплачен с баланса, но авто-выдача не удалась: ${c.error}. Выдайте вручную в админке (или верните деньги на баланс кнопкой «Начислить»).`);
   return { id: r.id, secret: r.secret, balance: d.balance };
 }
 
@@ -114,6 +114,8 @@ export async function loginWithTelegram(env, d) {
   const key = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', enc.encode(token)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(data)))].map(b => b.toString(16).padStart(2, '0')).join('');
   const id = String(d.id || '');
+  // дату проверяем строго: «метка\nfirst_name=…» давала NaN, и срок входа не проверялся вовсе
+  if (!/^\d{1,12}$/.test(String(d.auth_date)) || Object.values(d).some(v => /[\r\n]/.test(String(v)))) return { error: 'Не удалось подтвердить вход через Telegram', status: 401 };
   if (!/^\d{3,15}$/.test(id) || sig.length !== hash.length || sig !== hash.toLowerCase() || Date.now() / 1000 - Number(d.auth_date) > 86400) return { error: 'Не удалось подтвердить вход через Telegram', status: 401 };
   await ensureWallet(env); await ensureUsersTable(env);
   const l = await env.DB.prepare('SELECT user_id FROM tg_links WHERE tg_chat = ?').bind(Number(id)).first();
@@ -130,6 +132,12 @@ export async function loginWithTelegram(env, d) {
   return { token: await makeSession(env, uid), user: { name: (u && u.name) || name, email: (u && u.email) || '', picture: (u && u.picture) || picture } };
 }
 
+// К какому аккаунту ведёт код привязки (код не тратится): показываем клиенту до согласия
+export async function linkTarget(env, code) {
+  await ensureWallet(env);
+  const row = await env.DB.prepare('SELECT user_id, exp FROM tg_link_codes WHERE code = ?').bind(String(code || '').toUpperCase()).first();
+  return row && row.exp >= Date.now() ? ownerLabel(env, 'g:' + row.user_id) : null;
+}
 export async function linkTelegram(env, chat, code) {
   await ensureWallet(env);
   const row = await env.DB.prepare('SELECT user_id, exp FROM tg_link_codes WHERE code = ?').bind(String(code || '').toUpperCase()).first();

@@ -19,11 +19,12 @@ export async function isManualDone(env, id) {
 }
 
 // Поставщик выполнил заказ, который уже выдан вручную: списываем сумму заказа в минус и блокируем покупки до погашения
-export async function chargeDoubleDelivery(env, o) {
+// refunded: деньги за заказ уже вернули на баланс, а поставщик всё равно его выполнил
+export async function chargeDoubleDelivery(env, o, refunded = false) {
   await ensure(env);
   const owner = await ownerForOrder(env, o);
   const amount = Math.round(Number(o.price_kgs) || 0);
-  const reason = `Заказ ${o.id} (${o.pkg_label}) выдан дважды`;
+  const reason = refunded ? `Заказ ${o.id} (${o.pkg_label}) выполнен после возврата` : `Заказ ${o.id} (${o.pkg_label}) выдан дважды`;
   if (!owner) { await notify(env, `⚠️ ${o.id}: поставщик выполнил заказ, выданный вручную, но у клиента нет аккаунта/Telegram — списать нечего. Долг ${amount} сом: ID игрока ${o.player_id}.`); return; }
   const now = Date.now();
   const r = await env.DB.batch([
@@ -33,6 +34,11 @@ export async function chargeDoubleDelivery(env, o) {
   ]);
   if (!(r[0].meta.changes > 0)) return; // повтор вебхука
   const w = await env.DB.prepare('SELECT balance FROM wallets WHERE owner = ?').bind(owner).first();
+  if (refunded) {
+    await tellOwner(env, owner, `✅ <b>Заказ ${esc(o.id)} (${esc(o.pkg_label)}) всё-таки выполнен</b>\nРанее мы вернули за него ${amount} сом на баланс, поэтому эта сумма списана обратно. На балансе: ${w ? w.balance : -amount} сом.`);
+    await notify(env, `⚖️ ${o.id}: поставщик выполнил заказ после возврата на баланс. Клиенту списано обратно ${amount} сом (баланс ${w ? w.balance : '?'}).`);
+    return;
+  }
   await tellOwner(env, owner, `⚠️ <b>Заказ ${esc(o.id)} (${esc(o.pkg_label)}) выдан вам дважды</b>\nМы выдали ${esc(o.pkg_label)} вручную, а затем заказ выполнился ещё раз автоматически. На вашем балансе: ${w ? w.balance : -amount} сом.\nЧтобы продолжить покупки, пополните баланс на ${amount} сом.`);
   await notify(env, `⚖️ ${o.id}: поставщик выполнил заказ, который вы выдали вручную. Клиенту списано ${amount} сом (баланс ${w ? w.balance : '?'}), покупки заблокированы до пополнения.`);
 }

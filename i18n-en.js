@@ -1256,6 +1256,10 @@ window.DK_I18N_EN = {
 "Как купить и активировать": "How to buy and activate",
 "Код выдаётся сразу после оплаты. Активируется на roblox.com/redeem — войдите в свой аккаунт Roblox и введите код, ник не нужен.": "The code is issued right after payment. Activate it at roblox.com/redeem — log in to your Roblox account and enter the code, no username needed.",
 "Смотреть видео: как купить и активировать": "Watch the video: how to buy and activate",
-"Смотреть видео: как купить и активировать Robux": "Watch the video: how to buy and activate Robux"
+"Смотреть видео: как купить и активировать Robux": "Watch the video: how to buy and activate Robux",
+"Подробности видны в аккаунте, с которого оформлен заказ.": "Details are visible in the account that placed the order.",
+"Такого пакета нет. Обновите страницу и выберите пакет заново.": "There is no such package. Refresh the page and choose again.",
+"Заказ оплачен с баланса сайта: вернём туда же. Выберите «На баланс».": "The order was paid from the site balance, so we refund it there. Choose \"To balance\".",
+"Оплатите заказ через QR или с баланса сайта. Обновите страницу.": "Pay for the order by QR or from your site balance. Refresh the page."
 }
 };

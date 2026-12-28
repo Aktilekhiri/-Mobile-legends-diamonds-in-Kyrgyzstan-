@@ -1626,5 +1626,14 @@ export default {
 "🛡 Купить через гаранта": "🛡 Buy through escrow",
 "🛡 Открыть страницу сделки": "🛡 Open the deal page",
 "🛡 Сделка через гаранта Diamond.kg. Подробности и все фото:": "🛡 Deal through the Diamond.kg escrow. Details and all photos:",
-"🛡 код сразу на странице заказа": "🛡 the code appears right on the order page"
+"🛡 код сразу на странице заказа": "🛡 the code appears right on the order page",
+"Привязать этот Telegram к аккаунту": "Link this Telegram to the account",
+"Баланс бота перейдёт на этот аккаунт.": "Your bot balance will move to this account.",
+"Если ссылку вам прислал кто-то другой, не нажимайте: деньги уйдут ему.": "If someone else sent you this link, do not tap: your money will go to them.",
+"Да, это мой аккаунт": "Yes, this is my account",
+"Такого пакета нет. Обновите страницу и выберите пакет заново.": "There is no such package. Refresh the page and choose again.",
+"Заказ оплачен с баланса сайта: вернём туда же. Выберите «На баланс».": "The order was paid from the site balance, so we refund it there. Choose \"To balance\".",
+"всё-таки выполнен": "was delivered after all",
+"Ранее мы вернули за него": "Earlier we refunded",
+"сом на баланс, поэтому эта сумма списана обратно. На балансе:": "KGS to your balance, so this amount was charged back. Balance:"
 };

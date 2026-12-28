@@ -13,9 +13,9 @@ import { notify } from './notify.js';
 import { adminSetReview } from './reviews.js';
 import { financeSummary, weeklyText } from './finance.js';
 import { buildReport } from './report.js';
-import { adminSend, getBanner, setBanner } from './msgs.js';
+import { getBanner, setBanner } from './msgs.js';
 import { refundRequestAction, requestRefund, refundToBalance } from './orders.js';
-import { startTopup, startWalletOrder, linkTelegram, TOPUP_MIN, TOPUP_MAX } from './wallet.js';
+import { startTopup, startWalletOrder, linkTelegram, linkTarget, TOPUP_MIN, TOPUP_MAX } from './wallet.js';
 import { ownerForTg, balanceOf, history as walletHistory } from './ledger.js';
 import { aiChat, aiReady } from './aichat.js';
 import { chatLang, noteChatLang, setChatLang } from './i18n.js';
@@ -215,7 +215,7 @@ async function adminAction(env, cq, act, id, token) {
   const call = (m, body) => tgApi(env, m, body, 10000, token);
   let r;
   if (act === 'rb' || act === 'rq' || act === 'rx') r = await refundRequestAction(env, act, id);
-  else if (act === 'ok') r = await confirmOrder(env, id);
+  else if (act === 'ok') r = await confirmOrder(env, id, true);
   else if (act === 'mn') r = await markManualDone(env, id);
   else if (act === 'bm') r = await refundToBalance(env, id);
   else if (act === 'mp') r = await publishOffer(env, id);
@@ -224,7 +224,7 @@ async function adminAction(env, cq, act, id, token) {
   else r = await cancelOrder(env, id);
   if (r.error) { await call('answerCallbackQuery', { callback_query_id: cq.id, text: String(r.error).slice(0, 190), show_alert: true }); return; }
   await call('answerCallbackQuery', { callback_query_id: cq.id, text: 'Готово' });
-  const mark = act === 'rb' ? '\n\n✅ Возвращено на баланс клиента' : act === 'rq' ? '\n\n🏦 Верните деньги на реквизиты вручную, затем нажмите «Деньги возвращены» в админке' : act === 'rx' ? '\n\n❌ Возврат отклонён: заказ выполнен' : act === 'ok' ? '\n\n✅ Отправлено на выдачу' : act === 'mn' ? '\n\n✅ Отмечено как выданное' : act === 'bm' ? '\n\n↩️ Деньги возвращены на баланс клиента' : act === 'mp' ? '\n\n✅ Опубликовано' : act === 'mr' ? '\n\n❌ Отклонено' : act === 'dp' ? '\n\n✅ Оплата подтверждена, данные выданы покупателю' : act === 'dn' ? '\n\n❌ Сделка отменена' : act === 'dd' ? '\n\n💸 Выплата продавцу отмечена' : act === 'dr' ? '\n\n↩️ Возврат покупателю (объявление скрыто)' : '\n\n❌ Отказано';
+  const mark = act === 'rb' ? '\n\n✅ Возвращено на баланс клиента' : act === 'rq' ? '\n\n🏦 Верните деньги на реквизиты вручную, затем нажмите «Деньги возвращены» в админке' : act === 'rx' ? '\n\n❌ Возврат отклонён: заказ выполнен' : act === 'ok' ? '\n\n✅ Отправлено на выдачу' : act === 'mn' ? '\n\n✅ Отмечено как выданное' : act === 'bm' ? '\n\n↩️ Деньги возвращены на баланс клиента' : act === 'mp' ? '\n\n✅ Опубликовано' : act === 'mr' ? '\n\n❌ Отклонено' : act === 'dp' ? '\n\n✅ Оплата подтверждена, данные выданы покупателю' : act === 'dn' ? '\n\n❌ Сделка отменена' : act === 'dd' ? '\n\n💸 Выплата продавцу отмечена' : act === 'dr' ? '\n\n↩️ Возврат покупателю (объявление скрыто)' : '\n\n❌ Отказано' + (r.note ? ': ' + r.note : '');
   if (!chat) return;
   const m = cq.message;
   if (m.caption !== undefined || m.photo) await call('editMessageCaption', { chat_id: chat, message_id: mid, caption: ((m.caption || '') + mark).slice(0, 1000), reply_markup: { inline_keyboard: [] } });
@@ -245,7 +245,7 @@ const ownerLine = o => `${o.id} · ${ST_RU[o.status] || o.status} · ${o.pkg_lab
 async function ownerPanel(env, c, arg, say) {
   const adm = env.TELEGRAM_CHAT_ID, token = env.TELEGRAM_BOT_TOKEN;
   const card = async o => tgApi(env, 'sendMessage', { chat_id: adm, text: (ownerLine(o) + '\nID ' + o.player_id + (o.server_id && o.server_id !== '-' ? ' (' + o.server_id + ')' : '') + '\n' + o.method).slice(0, 900), reply_markup: ownerBtns(o) }, 10000, token);
-  if (c === 'start' || c === 'menu') { await say('🛠 Админка Diamond.kg\nВыберите, что нужно. Под каждым заказом будут кнопки действий.\n\nЧтобы написать клиенту, ответьте реплаем на сообщение «💬 DK…».', MAIN_KB); return; }
+  if (c === 'start' || c === 'menu') { await say('🛠 Админка Diamond.kg\nВыберите, что нужно. Под каждым заказом будут кнопки действий.', MAIN_KB); return; }
   if (c === 'reviews') {
     const rows = ((await env.DB.prepare("SELECT id, rating, text, name, order_id FROM reviews WHERE status = 'pending' ORDER BY created_at DESC LIMIT 10").all().catch(() => ({ results: [] }))).results) || [];
     if (!rows.length) { await say('Отзывов на проверке нет ✅'); return; }
@@ -272,7 +272,7 @@ async function ownerPanel(env, c, arg, say) {
   else if (c === 'tax') { const q = f.quarter; await say(q ? `🧾 Налог за ${q.period}: ${q.tax} сом (2% от ${q.finik.base} сом). Срок: до ${q.due}.\nСоцфонд: следующий взнос ${q.social_next.amount} сом до ${q.social_next.due}.` : 'Данных по налогу нет'); }
 }
 
-// Сообщения владельца боту заказов: ответ реплаем на «💬 DK…» уходит клиенту в чат; /banner текст — баннер на сайте; /banner off — убрать
+// Сообщения владельца боту заказов: /banner текст — баннер на сайте; /banner off — убрать
 async function ordersBotMessage(env, m) {
   const token = env.TELEGRAM_BOT_TOKEN, adm = String(env.TELEGRAM_CHAT_ID || '');
   if (!adm || !m.from || !m.text) return;
@@ -290,8 +290,7 @@ async function ordersBotMessage(env, m) {
   }
   const src = m.reply_to_message && (m.reply_to_message.text || m.reply_to_message.caption); const id = src && (src.match(/DK(?:-\d{3,7}|[A-Z0-9]{8})/) || [])[0];
   if (!id) return;
-  const r = await adminSend(env, id, m.text);
-  await say(r.error ? 'Не отправлено: ' + r.error : '✅ Отправлено клиенту по заказу ' + id);
+  await say('⚠️ НЕ отправлено: чата на сайте больше нет, клиент это не увидит. Напишите ему в WhatsApp или Telegram.');
 }
 
 // Бот «Diamond KG Заказы» (уведомления владельцу): нажатия кнопок под заказами и ответы клиентам
@@ -472,6 +471,10 @@ async function onCallback(env, cq) {
   if (!chat) return;
   let st = await getSt(env, chat);
   if (d === 'menu') { await setSt(env, chat, {}); return show(env, chat, mid, welcome(), MENU); }
+  { const lk = d.match(/^lk:([A-Z0-9]{8})$/); if (lk && cq.message.chat.type === 'private') {
+    const r = await linkTelegram(env, chat, lk[1]);
+    return show(env, chat, mid, r.error ? '⚠️ ' + esc(r.error) : `✅ <b>Telegram привязан к аккаунту ${esc(r.label)}</b>\nБаланс теперь общий: ${money(r.balance)} сом. Его можно тратить и в боте, и на сайте.`, MENU);
+  } }
   if (d === 'lang') { await setChatLang(env, chat, (await chatLang(env, chat)) === 'en' ? 'ru' : 'en'); await setSt(env, chat, {}); return show(env, chat, mid, welcome(), MENU); } // переключить RU ⇄ EN
   if (await onSellCallback(env, cq, d, st)) return;
   // промокоды розыгрыша убраны 28.12.2026 (вместе с веб-админкой): выпускать новые коды было негде
@@ -503,7 +506,12 @@ async function onCallback(env, cq) {
 async function onMessage(env, msg) {
   const chat = msg.chat.id; if (msg.chat.type !== 'private') return;
   const text = String(msg.text || '').trim();
-  { const lk = text.match(/^\/start\s+link_([A-Za-z0-9]{8})/i); if (lk) { const r = await linkTelegram(env, chat, lk[1]); await setSt(env, chat, {}); return send(env, chat, r.error ? '⚠️ ' + esc(r.error) : `✅ <b>Telegram привязан к аккаунту ${esc(r.label)}</b>\nБаланс теперь общий: ${money(r.balance)} сом. Его можно тратить и в боте, и на сайте.`, { reply_markup: MENU }); } }
+  // Привязка только по кнопке: раньше хватало «Старт» по чужой ссылке, и баланс бота уходил на чужой аккаунт
+  { const lk = text.match(/^\/start\s+link_([A-Za-z0-9]{8})/i); if (lk) {
+    const to = await linkTarget(env, lk[1]); await setSt(env, chat, {});
+    if (!to) return send(env, chat, '⚠️ Код не подошёл или устарел. Получите новый на сайте: Профиль → «Привязать Telegram».', { reply_markup: MENU });
+    return send(env, chat, `🔗 <b>Привязать этот Telegram к аккаунту ${esc(to)}?</b>\nБаланс бота перейдёт на этот аккаунт.\n\n⚠️ Если ссылку вам прислал кто-то другой, не нажимайте: деньги уйдут ему.`, { reply_markup: kb([[btn('✅ Да, это мой аккаунт', 'lk:' + lk[1].toUpperCase())], [btn('❌ Отмена', 'menu')]]) });
+  } }
   if (/^\/lang/i.test(text)) { await setChatLang(env, chat, (await chatLang(env, chat)) === 'en' ? 'ru' : 'en'); await setSt(env, chat, {}); return send(env, chat, welcome(), { reply_markup: MENU }); }
   if (/^\/balance/i.test(text)) return showBalance(env, chat, 0);
   if (/^\/(start|menu)/i.test(text)) { await setSt(env, chat, {}); return send(env, chat, welcome(), { reply_markup: MENU }); }

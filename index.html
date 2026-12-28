@@ -3120,23 +3120,6 @@ async function loadBanner() {
     placeBanner(el);
   } catch (e) {}
 }
-function placeBanner(el) {
-  const nv = document.querySelector('nav'); el.style.top = (nv ? Math.round(nv.getBoundingClientRect().bottom) : 0) + 'px';
-  document.documentElement.style.setProperty('--bnH', el.offsetHeight + 'px'); document.body.classList.add('has-banner');
-}
-window.addEventListener('resize', () => { const el = document.getElementById('siteBanner'); if (el) placeBanner(el); });
-async function loadBanner() {
-  try {
-    const r = await fetch(API_BASE() + '/api/banner'); if (!r.ok) return;
-    const d = await r.json(), t = String(d.text || '').trim(); let el = document.getElementById('siteBanner');
-    let hid = ''; try { hid = sessionStorage.getItem('dk_banner_x') || ''; } catch (e) {}
-    if (!t || hid === t + d.updated_at) { if (el) el.remove(); document.body.classList.remove('has-banner'); return; }
-    if (!el) { el = document.createElement('div'); el.id = 'siteBanner'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
-    el.innerHTML = '<span></span><button type="button" aria-label="Скрыть">✕</button>'; el.firstChild.textContent = '📢 ' + t;
-    el.lastChild.onclick = () => { try { sessionStorage.setItem('dk_banner_x', t + d.updated_at); } catch (e) {} el.remove(); document.body.classList.remove('has-banner'); };
-    placeBanner(el);
-  } catch (e) {}
-}
 window.addEventListener('load', () => { if (!window.DK_API) return; loadBanner(); setInterval(loadBanner, 60000); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOrderChat(); });
 
@@ -3159,7 +3142,7 @@ async function renderAccount() {
     box.innerHTML = orders.length ? orders.map(o => {
       const st = ORDER_STATUS[o.status] || [o.status, 'wait'];
       const when = new Date(o.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-      return `<div class="ac-ord"><div><strong>${esc(o.pkg_label)}</strong><span>${esc(when)} · №${esc(o.id)}</span></div><div class="ac-ord-r"><b>${esc(o.price_kgs)} сом</b><span class="hist-st ${st[1]}">${esc(st[0])}</span><button type="button" class="oc-open" onclick="openOrderChat('${esc(o.id)}','${esc(o.pkg_label)}')">💬 Написать</button></div></div>`;
+      return `<div class="ac-ord"><div><strong>${esc(o.pkg_label)}</strong><span>${esc(when)} · №${esc(o.id)}</span></div><div class="ac-ord-r"><b>${esc(o.price_kgs)} сом</b><span class="hist-st ${st[1]}">${esc(st[0])}</span><button type="button" class="oc-open" data-i="${esc(o.id)}" data-l="${esc(o.pkg_label)}" onclick="openOrderChat(this.dataset.i,this.dataset.l)">💬 Написать</button></div></div>`;
     }).join('') : '<div class="orders-empty">Заказов пока нет. <button type="button" class="link-btn" onclick="showPage(\'catalog\')">Выбрать игру</button></div>';
   } catch (e) { box.innerHTML = '<div class="orders-empty">Не удалось загрузить заказы.</div>'; }
 }
@@ -3255,6 +3238,7 @@ const opDate = ms => ms ? new Date(ms).toLocaleString('ru-RU', { day: 'numeric',
 function opMethod(m) { return /finik/i.test(m || '') ? 'Банк КР · QR' : m === 'Баланс' ? 'Баланс сайта' : (m || '—'); }
 function opRender(o) {
   const box = document.getElementById('opBox'); if (!box) return;
+  if (!o.pkg_label) { const h = OP_HEAD[o.status] || ['⏳', o.status]; box.innerHTML = `<div class="op-card work"><div class="op-head"><span class="op-ic" aria-hidden="true">${h[0]}</span><div class="op-ht"><b>${esc(h[1])}</b></div><span class="op-no">№${esc(o.id)}</span></div><p class="op-hint">Подробности видны в аккаунте, с которого оформлен заказ.</p></div>`; return; }
   const waiting = o.status === 'new' && !!o.pay_url;
   const hd = waiting ? ['💳', 'Ждём оплату'] : (OP_HEAD[o.status] || ['⏳', o.status]);
   const cls = waiting ? 'wait' : o.status === 'delivered' ? 'ok' : ['cancelled', 'refund_due', 'refunded', 'balance'].includes(o.status) ? 'bad' : 'work';
@@ -3287,7 +3271,7 @@ function opCopy(btn) { try { navigator.clipboard.writeText(location.href); const
 async function opLoad(n) {
   n = n || 0; clearTimeout(_opPoll);
   try {
-    const r = await fetch(API_BASE() + '/api/orders/' + encodeURIComponent(_opCode) + (_opSec ? '?s=' + encodeURIComponent(_opSec) : ''));
+    const r = await fetch(API_BASE() + '/api/orders/' + encodeURIComponent(_opCode) + (_opSec ? '?s=' + encodeURIComponent(_opSec) : ''), { headers: authHeaders() });
     if (r.status === 404) { document.getElementById('opBox').innerHTML = '<div class="orders-empty">Заказ не найден. Проверьте ссылку или напишите в поддержку.</div>'; return; }
     if (!r.ok) throw new Error('fail');
     const o = await r.json();
@@ -3790,18 +3774,19 @@ async function checkOrderStatus() {
   btn.disabled = true; box.innerHTML = '<div class="orders-empty">Проверяем…</div>';
   let sec = ''; try { sec = localStorage.getItem('dk_sec_' + code) || ''; } catch (e) {}
   try {
-    const r = await fetch(API_BASE() + '/api/orders/' + code + (sec ? '?s=' + encodeURIComponent(sec) : ''));
+    const r = await fetch(API_BASE() + '/api/orders/' + code + (sec ? '?s=' + encodeURIComponent(sec) : ''), { headers: authHeaders() });
     if (r.status === 404) { box.innerHTML = '<div class="orders-empty">Заказ с таким кодом не найден. Проверьте код или напишите в поддержку.</div>'; return; }
     if (!r.ok) throw new Error('fail');
     const o = await r.json();
     const st = ORDER_STATUS[o.status] || [o.status, 'wait'];
+    if (!o.pkg_label) { box.innerHTML = `<div class="hist-card"><div class="hist-mid">${esc(STATUS_TEXT[o.status] || st[0])}</div><div class="hist-bot"><span class="hist-st ${st[1]}">${esc(st[0])}</span><span>№${esc(o.id)}</span></div><p class="op-hint">Подробности видны в аккаунте, с которого оформлен заказ.</p></div>`; return; }
     const when = new Date(o.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     box.innerHTML = `<div class="hist-card"><div class="hist-top"><strong>${esc(o.pkg_label)}</strong><span class="hist-price">${esc(o.price_kgs)} Сом</span></div>
       <div class="hist-mid">${esc(STATUS_TEXT[o.status] || st[0])}</div>
       <div class="suc-delivery" id="statusDelivery" hidden></div>
       ${waitCard(o, sec)}
       <div class="rv-slot" id="statusReview"></div>
-      <div class="hist-bot"><span class="hist-st ${st[1]}">${esc(st[0])}</span><span>${esc(when)} · №${esc(o.id)}</span></div>${getCurrentUser() ? `<button type="button" class="oc-open" onclick="openOrderChat('${esc(o.id)}','${esc(o.pkg_label)}')">💬 Написать по заказу</button>` : ""}</div>`;
+      <div class="hist-bot"><span class="hist-st ${st[1]}">${esc(st[0])}</span><span>${esc(when)} · №${esc(o.id)}</span></div>${getCurrentUser() ? `<button type="button" class="oc-open" data-i="${esc(o.id)}" data-l="${esc(o.pkg_label)}" onclick="openOrderChat(this.dataset.i,this.dataset.l)">💬 Написать по заказу</button>` : ""}</div>`;
     if (o.delivery) renderDelivery(document.getElementById('statusDelivery'), o.region, o.delivery);
     if (o.status === 'delivered' && !o.reviewed && (sec || getCurrentUser())) { const sr = document.getElementById('statusReview'); if (sr) { delete sr.dataset.on; showReviewOnce('statusReview', o.id, sec); } }
   } catch (e) {
@@ -3838,7 +3823,7 @@ async function renderOrders() {
         ${o.pay_url ? `<div class="hist-pay"><a class="btn-primary" href="${esc(o.pay_url)}" rel="noopener">💳 Оплатить ${esc(o.price_kgs)} сом</a><span class="hist-pay-t">Осталось ~${mins} мин</span></div>` : ''}
         ${o.status === 'delivered' && !o.reviewed ? `<div class="rv-slot" id="rv-${esc(o.id)}"><button type="button" class="link-btn" onclick="reviewWidget(document.getElementById('rv-${esc(o.id)}'),'${esc(o.id)}','')">⭐ Оставить отзыв</button></div>` : ''}
         ${o.status === 'delivered' ? `<button type="button" class="link-btn" onclick="repeatOrder('${esc(o.id)}')">↻ Повторить заказ</button>` : ''}
-        <div class="hist-bot"><span class="hist-st ${st[1]}">${esc(st[0])}</span><span>${esc(when)} · ${esc(o.method)} · №${esc(o.id)}</span></div><button type="button" class="oc-open" onclick="openOrderChat('${esc(o.id)}','${esc(o.pkg_label)}')">💬 Написать по заказу</button></div>`;
+        <div class="hist-bot"><span class="hist-st ${st[1]}">${esc(st[0])}</span><span>${esc(when)} · ${esc(o.method)} · №${esc(o.id)}</span></div><button type="button" class="oc-open" data-i="${esc(o.id)}" data-l="${esc(o.pkg_label)}" onclick="openOrderChat(this.dataset.i,this.dataset.l)">💬 Написать по заказу</button></div>`;
     }).join('');
     orders.forEach(o => { if (o.delivery && o.status === 'delivered') { const el = document.getElementById('dl-' + o.id); if (el) renderDelivery(el, o.region, o.delivery); } });
   } catch (e) {

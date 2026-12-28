@@ -7,7 +7,7 @@ import { SHOP } from './shop_data.js';
 import { createOrder } from './orders.js';
 import { startFinikOrder, finikReady } from './finik.js';
 import { notify } from './notify.js';
-import { clientSend } from './msgs.js';
+import { ipNet } from './blocklist.js';
 
 // ручной перевод отключён (оплата только через Finik); реквизиты ИП появятся здесь, если понадобятся
 export const PAY_NUM = '', PAY_NAME = '';
@@ -102,18 +102,16 @@ async function runTool(env, name, a, ctx) {
     if (name === 'get_order_status') {
       let id = String(a.order_id || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
       const num = id.match(/^(?:DK)?(\d{3,7})$/); if (num) id = 'DK-' + num[1];
-      const o = id && await env.DB.prepare('SELECT status, pkg_label, price_kgs, updated_at FROM orders WHERE id = ?').bind(id).first();
+      const o = id && await env.DB.prepare('SELECT status, pkg_label, price_kgs, updated_at, user_id, tg_chat FROM orders WHERE id = ?').bind(id).first();
       if (!o) return { error: 'Заказ не найден. Проверьте код (например DK-1042)' };
       const L = { new: 'ожидает оплаты', manual: 'ожидает проверки оплаты', processing: 'выполняется', delivered: 'выполнен', cancelled: 'отменён (не оплачен)', refunded: 'деньги возвращены', refund_due: 'готовится возврат', balance: 'деньги возвращены на баланс сайта' };
-      return { order: id, item: o.pkg_label, price_kgs: o.price_kgs, status: L[o.status] || o.status, minutes_since_update: Math.round((Date.now() - Number(o.updated_at || 0)) / 60000) };
+      const mine = (ctx.userId && String(o.user_id) === String(ctx.userId)) || (ctx.tgChat && String(o.tg_chat) === String(ctx.tgChat)); // чужой заказ: только статус
+      return { order: id, ...(mine ? { item: o.pkg_label, price_kgs: o.price_kgs } : {}), status: L[o.status] || o.status, minutes_since_update: Math.round((Date.now() - Number(o.updated_at || 0)) / 60000) };
     }
     if (name === 'handoff') {
-      if (ctx.order && ctx.userId) { // чат по заказу: вопрос попадает в переписку этого заказа и тебе в Telegram
-        const r = await clientSend(env, ctx.userId, ctx.order.id, '🤖 Помощник передал вопрос: ' + String(a.summary || '').slice(0, 300) + (ctx.lastUser ? '\nКлиент: ' + ctx.lastUser.slice(0, 200) : ''));
-        if (r && r.ok) { ctx.actions.push({ type: 'handoff' }); return { ok: true, note: 'Передано владельцу, он ответит в этом же чате' }; }
-      }
-      await notify(env, `🙋 Чат (${ctx.channel}${ctx.tgUser ? ', ' + ctx.tgUser : ''}): ${String(a.summary || '').slice(0, 400)}${a.contact ? '\nКонтакт: ' + String(a.contact).slice(0, 80) : ''}${ctx.lastUser ? '\nПоследнее сообщение клиента: ' + ctx.lastUser.slice(0, 300) : ''}`);
-      return { ok: true, note: 'Передано владельцу' };
+      ctx.actions.push({ type: 'handoff' }); // сайт покажет кнопки WhatsApp и Telegram
+      await notify(env, `🙋 Чат (${ctx.order ? 'заказ ' + ctx.order.id + ', ' : ''}${ctx.channel}${ctx.tgUser ? ', ' + ctx.tgUser : ''}): ${String(a.summary || '').slice(0, 400)}${a.contact ? '\nКонтакт: ' + String(a.contact).slice(0, 80) : ''}${ctx.lastUser ? '\nПоследнее сообщение клиента: ' + ctx.lastUser.slice(0, 300) : ''}`);
+      return { ok: true, note: 'Передано владельцу. В этом чате он ответить не может: предложи клиенту написать в WhatsApp ' + WA + ' или Telegram @DiamondKgSupport' };
     }
     if (name === 'create_order') {
       if (ctx.qa) return { error: 'В этом режиме заказ не оформляется. Клиент оформляет его кнопками чата или на сайте; без оплаты заказ не выполняется.' };
@@ -142,11 +140,10 @@ async function runTool(env, name, a, ctx) {
 async function limits(env, ip) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_log (ip TEXT NOT NULL, ts INTEGER NOT NULL)').run();
   const now = Date.now();
-  const h = await env.DB.prepare('SELECT COUNT(*) AS c FROM ai_log WHERE ip = ? AND ts > ?').bind(ip, now - 3600000).first();
-  if (h && h.c >= Number(env.AI_PER_HOUR || 40)) return 'Слишком много сообщений за час. Напишите в WhatsApp ' + WA + ' или попробуйте позже.';
-  const d = await env.DB.prepare('SELECT COUNT(*) AS c FROM ai_log WHERE ts > ?').bind(now - 86400000).first();
-  if (d && d.c >= Number(env.AI_PER_DAY || 800)) return 'Чат временно перегружен. Напишите в WhatsApp ' + WA + '.';
-  await env.DB.prepare('INSERT INTO ai_log (ip, ts) VALUES (?, ?)').bind(ip, now).run();
+  // проверка и запись одним запросом: иначе пачка одновременных сообщений проходит мимо лимита
+  const r = await env.DB.prepare('INSERT INTO ai_log (ip, ts) SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM ai_log WHERE ip = ?1 AND ts > ?3) < ?4 AND (SELECT COUNT(*) FROM ai_log WHERE ts > ?5) < ?6')
+    .bind(ipNet(ip), now, now - 3600000, Number(env.AI_PER_HOUR || 40), now - 86400000, Number(env.AI_PER_DAY || 800)).run();
+  if (!r.meta.changes) return 'Слишком много сообщений за час. Напишите в WhatsApp ' + WA + ' или попробуйте позже.';
   if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM ai_log WHERE ts < ?').bind(now - 2 * 86400000).run();
   return '';
 }
@@ -165,7 +162,7 @@ export async function aiChat(env, { history, ip, userId = null, channel = 'web',
   ctx.qa = qa;
   if (orderId && userId) {
     const o = await env.DB.prepare('SELECT id, pkg_label, price_kgs FROM orders WHERE id = ? AND user_id = ?').bind(String(orderId).slice(0, 20), String(userId)).first();
-    if (o) { ctx.order = o; sys += `\n\nКлиент пишет из чата по своему заказу ${o.id} (${o.pkg_label}, ${o.price_kgs} сом). Статус бери через get_order_status с этим кодом. ID игрока и коды активации не называй. Возврат, спор, жалоба или ты не уверен: вызови handoff и скажи, что владелец ответит в этом же чате.`; }
+    if (o) { ctx.order = o; sys += `\n\nКлиент пишет из чата по своему заказу ${o.id} (${o.pkg_label}, ${o.price_kgs} сом). Статус бери через get_order_status с этим кодом. ID игрока и коды активации не называй. Возврат, спор, жалоба или ты не уверен: вызови handoff и предложи написать в WhatsApp или Telegram по кнопкам под сообщением: в этом чате владелец не отвечает.`; }
   }
   if (useWorkers(env)) return aiWorkers(env, sys, msgs, ctx);
   let convo = msgs;

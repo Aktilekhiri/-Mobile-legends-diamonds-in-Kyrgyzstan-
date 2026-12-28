@@ -117,11 +117,10 @@ export async function finikWebhook(env, req) {
   const status = String(body.status || '').toLowerCase();
   if (!['success', 'succeeded'].includes(status)) return { status: 200, body: 'ignored' };
   // Finik подписывает вебхуки ВСЕХ магазинов одним ключом: подпись доказывает, что платёж настоящий, но не что деньги пришли нам.
-  // Поэтому сверяем счёт получателя. finik_acc в meta показывает, присылает ли Finik это поле (yes/no).
+  // Поэтому сверяем счёт получателя. Поле приходит всегда (проверено на DK-2563, 28.12.2026): без него оплату не засчитываем.
   const acc = body.data && body.data.accountId;
-  try { await env.DB.prepare("INSERT INTO meta (k, v) VALUES ('finik_acc', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(acc ? 'yes' : 'no').run(); } catch (e) { /* не критично */ }
-  if (acc && String(acc).trim() !== String(env.FINIK_ACCOUNT_ID).trim()) {
-    await notify(env, `🛑 Finik: платёж ${Number(body.amount) || 0} сом (№${String((body.fields || {}).paymentId || '?').slice(0, 20)}) пришёл на ЧУЖОЙ счёт. Заказ не выдан, баланс не пополнен. Если это ваш обычный платёж, сразу напишите Клоду.`);
+  if (!env.FINIK_ACCOUNT_ID || String(acc || '').trim() !== String(env.FINIK_ACCOUNT_ID).trim()) {
+    await notify(env, `🛑 Finik: платёж ${Number(body.amount) || 0} сом (№${String((body.fields || {}).paymentId || '?').slice(0, 20)}) ${acc ? 'пришёл на ЧУЖОЙ счёт' : 'без номера счёта получателя'}. Заказ не выдан, баланс не пополнен. Если это ваш обычный платёж, сразу напишите Клоду.`);
     return { status: 200, body: 'foreign account' };
   }
   const f = body.fields || {}, orderId = String(f.paymentId || '').slice(0, 20), tx = String(body.transactionId || body.id || '');

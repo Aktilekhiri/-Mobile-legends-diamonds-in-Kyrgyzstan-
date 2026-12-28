@@ -251,20 +251,33 @@ export default {
         if (!tokenKey(env)) return err(req, 'TOKEN_SECRET не задан в Cloudflare (случайная строка от 32 символов)', 503);
         if ((req.headers.get('CF-IPCountry') || '') === 'T1') return err(req, 'Недоступно', 403);   // вход админа из сети Tor закрыт: перебор пароля шёл через Tor
         const b = await req.json().catch(() => ({}));
-        // защита от перебора: не более 5 неверных попыток с одного IP за 15 минут (счётчик в существующей promo_tries)
+        // защита от перебора (инцидент 28.12.2026: старая версия проверяла COUNT() и только потом писала INSERT —
+        // 40 параллельных попыток с одного IP прошли проверку одновременно, до того как хоть одна записалась.
+        // Теперь инкремент и проверка — один атомарный SQL-запрос (INSERT ... ON CONFLICT ... RETURNING),
+        // считается КАЖДАЯ попытка входа (верная и неверная), а не только неверные — так параллельный залп не проходит.
         const lwho = 'adm:' + (req.headers.get('CF-Connecting-IP') || 'x').slice(0, 45);
+        const now = Date.now(), WIN = 900000;
         try {
-          await env.DB.prepare('CREATE TABLE IF NOT EXISTS promo_tries (who TEXT NOT NULL, at INTEGER NOT NULL)').run();
-          const lt = await env.DB.prepare('SELECT COUNT(*) AS c FROM promo_tries WHERE who = ? AND at > ?').bind(lwho, Date.now() - 900000).first();
-          if (lt && lt.c >= 5) return err(req, 'Слишком много попыток. Подождите 15 минут.', 429);
-          const gt = await env.DB.prepare("SELECT COUNT(*) AS c FROM promo_tries WHERE who LIKE 'adm:%' AND at > ?").bind(Date.now() - 900000).first();   // общий предел: перебор с разных IP
-          if (gt && gt.c >= 20) { if (gt.c === 20) { await env.DB.prepare('INSERT INTO promo_tries (who, at) VALUES (?, ?)').bind('adm:blocked', Date.now()).run(); await notify(env, '🛡 Идёт перебор пароля админки (20+ неверных попыток за 15 минут с разных IP). Вход заблокирован на 15 минут.'); } return err(req, 'Слишком много попыток. Подождите 15 минут.', 429); }
+          await env.DB.prepare('CREATE TABLE IF NOT EXISTS login_fails (who TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, win_start INTEGER NOT NULL)').run();
+          const row = await env.DB.prepare(
+            `INSERT INTO login_fails (who, n, win_start) VALUES (?, 1, ?)
+             ON CONFLICT(who) DO UPDATE SET
+               n = CASE WHEN win_start < ? THEN 1 ELSE n + 1 END,
+               win_start = CASE WHEN win_start < ? THEN ? ELSE win_start END
+             RETURNING n`
+          ).bind(lwho, now, now - WIN, now - WIN, now).first();
+          if (row && row.n > 5) return err(req, 'Слишком много попыток. Подождите 15 минут.', 429);
+          const grow = await env.DB.prepare(
+            `INSERT INTO login_fails (who, n, win_start) VALUES ('adm:*', 1, ?)
+             ON CONFLICT(who) DO UPDATE SET
+               n = CASE WHEN win_start < ? THEN 1 ELSE n + 1 END,
+               win_start = CASE WHEN win_start < ? THEN ? ELSE win_start END
+             RETURNING n`
+          ).bind(now, now - WIN, now - WIN, now).first();   // общий предел: перебор с разных IP
+          if (grow && grow.n > 20) { if (grow.n === 21) await notify(env, '🛡 Идёт перебор пароля админки (20+ попыток за 15 минут с разных IP). Вход заблокирован на 15 минут.'); return err(req, 'Слишком много попыток. Подождите 15 минут.', 429); }
         } catch (e) { return err(req, 'Вход временно недоступен, попробуйте позже', 503); }
         const ok = safeEqual(String(b.password || ''), String(env.ADMIN_PASSWORD));
-        if (!ok) {
-          try { await env.DB.prepare('INSERT INTO promo_tries (who, at) VALUES (?, ?)').bind(lwho, Date.now()).run(); } catch (e) {}
-          await new Promise(r => setTimeout(r, 1000)); return err(req, 'Неверный пароль', 401);
-        }
+        if (!ok) { await new Promise(r => setTimeout(r, 1000)); return err(req, 'Неверный пароль', 401); }
         return json(req, { token: await makeToken(env) });
       }
 

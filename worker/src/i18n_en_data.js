@@ -1647,5 +1647,6 @@ export default {
 "Перенос долга": "Debt transfer",
 "Лишняя оплата · заказ": "Extra payment · order",
 "сом по заказу": "KGS for order",
-"пришла, когда он уже был закрыт. Деньги на вашем балансе:": "arrived after the order was closed. The money is on your balance:"
+"пришла, когда он уже был закрыт. Деньги на вашем балансе:": "arrived after the order was closed. The money is on your balance:",
+"Free Fire (Индонезия)": "Free Fire (Indonesia)"
 };

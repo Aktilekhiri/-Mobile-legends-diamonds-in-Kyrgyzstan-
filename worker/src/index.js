@@ -458,6 +458,11 @@ export default {
 
       // ----- админ -----
       if (path.startsWith('/api/admin')) {
+        // ЭКСТРЕННАЯ БЛОКИРОВКА (инцидент 28.12.2026): кто-то зашёл в админку и начислил себе 95 сом
+        // ("pentest PoC" в wallet_tx), потратил на Telegram Stars (заказ DK-2559). Админка полностью
+        // закрыта, даже с верным токеном, пока Актилек не сменит ADMIN_PASSWORD и TOKEN_SECRET в Cloudflare.
+        // Снять блокировку: удалить этот return после смены секретов.
+        return err(req, 'Админка временно отключена: инцидент безопасности', 503);
         if (!(await isAdmin(req, env))) return err(req, 'Нужен вход', 401);
         // отдельный изолированный модуль «Финансы и учёт ИП» (worker/src/ipacc.js, таблицы ip_accounting_*)
         if (path === '/api/admin/gamesdrop/probe' && m === 'POST') { const b = await req.json().catch(() => ({})); if (b.speedtest) return json(req, await gdSpeedTest(env, b)); if (b.regiontest) return json(req, await regionTest(env, !!b.deep, b.id ? { id: b.id, server: b.server } : null)); if (b.compare) return json(req, await comparePrices(env, { global: CATALOGS.global, russia: CATALOGS.russia, pubg: CATALOGS.pubg })); return json(req, await gamesdropProbe(env, b)); }

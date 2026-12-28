@@ -14,7 +14,7 @@ import { maybeSendReport } from './report.js';
 import { ipaccHandle, ipaccRemind } from './ipacc.js';
 import { financeSummary, maybeSendWeekly, maybeRemindTaxes } from './finance.js';
 import { handleTgUpdate, handleOrdersBotUpdate } from './tgbot.js';
-import { clientImg, adminImg, clientThread, clientSend, clientUnread, adminSend, adminThreads, adminThread, getBanner, setBanner } from './msgs.js';
+import { adminImg, adminSend, adminThreads, adminThread, getBanner, setBanner } from './msgs.js';
 import { tgApi, webhookSecret } from './tgapi.js';
 import { defer, notify } from './notify.js';
 import { CATALOGS, loadCosts, refreshCosts } from './catalog.js';
@@ -196,27 +196,11 @@ export default {
         return json(req, await listMyOrders(env, sub));
       }
 
-      // ----- баннер сайта и чат по заказу -----
+      // ----- баннер сайта -----
+      // Человеческий чат по заказу (clientThread/clientSend/clientImg/clientUnread) убран 28.12.2026
+      // вместе с веб-админкой: отвечать там больше некому. Остался только ИИ-помощник (/api/chat)
+      // и внешняя поддержка (WhatsApp/Telegram), которые не зависят от админки.
       if (path === '/api/banner' && m === 'GET') return json(req, await getBanner(env), 200, { 'Cache-Control': 'public, max-age=20' });
-      if (path === '/api/my/msgs/unread' && m === 'GET') {
-        const sub = await userFromRequest(req, env);
-        if (!sub) return err(req, 'Нужен вход', 401);
-        return json(req, await clientUnread(env, sub));
-      }
-      { const mi = path.match(/^\/api\/orders\/(DK(?:-\d{3,7}|[A-Z0-9]{8}))\/msgs\/(\d+)\/img$/);
-        if (mi && m === 'GET') {
-          const sub = await userFromRequest(req, env);
-          if (!sub) return err(req, 'Нужен вход', 401);
-          const im = await clientImg(env, sub, mi[1], mi[2]); if (!im) return err(req, 'Нет фото', 404);
-          return new Response(im.bytes, { headers: { ...cors(req), 'Content-Type': im.mime, 'Cache-Control': 'private, max-age=3600' } });
-        } }
-      let mq = path.match(/^\/api\/orders\/(DK(?:-\d{3,7}|[A-Z0-9]{8}))\/msgs$/);
-      if (mq) {
-        const sub = await userFromRequest(req, env);
-        if (!sub) return err(req, 'Нужен вход', 401);
-        if (m === 'GET') { const r = await clientThread(env, sub, mq[1]); return r.error ? err(req, r.error, r.status || 400) : json(req, r); }
-        if (m === 'POST') { const b = await req.json().catch(() => ({})); const r = await clientSend(env, sub, mq[1], b.text, b.img); return r.error ? err(req, r.error, r.status || 400) : json(req, r, 201); }
-      }
 
       // ----- баланс клиента (нужен вход через Google) -----
       if (path === '/api/review-bonus' && m === 'GET') { const sub = await userFromRequest(req, env); return json(req, sub ? await reviewBonusInfo(env, sub) : { amount: 0, available: false }); }

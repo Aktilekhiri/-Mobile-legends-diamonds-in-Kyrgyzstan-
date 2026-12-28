@@ -1409,10 +1409,9 @@
   <div class="oc-card">
     <div class="oc-head"><div><strong id="ocTitle">Чат по заказу</strong><div class="oc-sub" id="ocSub"></div></div><button type="button" class="auth-x" aria-label="Закрыть" onclick="closeOrderChat()">✕</button></div>
     <div class="oc-list" id="ocList" aria-live="polite"></div>
-    <div class="oc-prev" id="ocPrev" hidden><img id="ocPrevImg" alt="Скриншот"><button type="button" aria-label="Убрать фото" onclick="ocClear()">✕</button></div>
-    <form class="oc-form" onsubmit="sendOrderChat(event)"><label class="oc-att" title="Прикрепить скриншот" aria-label="Прикрепить скриншот">📎<input type="file" id="ocFile" accept="image/*" hidden onchange="ocPick(this)"></label><input id="ocInput" class="input-field" maxlength="500" placeholder="Напишите сообщение" aria-label="Сообщение" autocomplete="off"><button type="submit" class="btn-primary" id="ocSend">Отправить</button></form>
-    <button type="button" class="oc-call" id="ocCall" hidden onclick="ocHuman()">Позвать владельца</button>
-    <div class="oc-note" id="ocNote">Отвечаем в течение дня. Для срочных вопросов: WhatsApp +996 555 920 204.</div>
+    <form class="oc-form" onsubmit="sendOrderChat(event)"><input id="ocInput" class="input-field" maxlength="500" placeholder="Спросите помощника…" aria-label="Сообщение" autocomplete="off"><button type="submit" class="btn-primary" id="ocSend">Отправить</button></form>
+    <button type="button" class="oc-call" onclick="ocHuman()">Связаться с поддержкой</button>
+    <div class="oc-note" id="ocNote">Отвечает ИИ-помощник. Для срочных вопросов — кнопка выше: WhatsApp или Telegram.</div>
   </div>
 </div>
 <div id="dkToast" role="status" hidden></div>
@@ -3111,122 +3110,58 @@ function waitCard(o, sec) {
   return `<div class="wait-card"><b>⏳ Заказ долго обрабатывается</b><div class="wait-btns"><a class="btn-primary" href="https://wa.me/996555920204" target="_blank" rel="noopener">💬 Написать в поддержку (WhatsApp)</a><a class="btn-secondary" href="https://t.me/DiamondKgSupport" target="_blank" rel="noopener">✈️ Написать в Telegram</a></div></div>`;
 }
 
-// ---------- Чат по заказу, баннер, уведомления ----------
-var ocMode = 'human', ocAi = [], ocAiBusy = false, ocId = '', ocTimer = null, ocLast = 0, unreadSeen = -1, unreadTimer = null;
-function dkBeep() { try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = 880; g.gain.value = .07; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .18); setTimeout(() => { try { c.close(); } catch (e) {} }, 400); } catch (e) {} }
+// ---------- Чат по заказу (только ИИ-помощник), баннер ----------
+// Человеческий чат на сайте убран 28.12.2026 (вместе с веб-админкой): помощник отвечает сам,
+// а если не справляется — направляет в WhatsApp/Telegram, их читает Актилек.
+const OC_SUPPORT_LINKS = '<div class="wait-btns"><a class="btn-primary" href="https://wa.me/996555920204" target="_blank" rel="noopener">💬 Написать в поддержку (WhatsApp)</a><a class="btn-secondary" href="https://t.me/DiamondKgSupport" target="_blank" rel="noopener">✈️ Написать в Telegram</a></div>';
+var ocAi = [], ocAiBusy = false, ocId = '';
 function dkToast(text, onClick) { const t = document.getElementById('dkToast'); if (!t) return; t.textContent = text; t.hidden = false; t.onclick = () => { t.hidden = true; if (onClick) onClick(); }; clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, 9000); }
-function ocRender(msgs) {
-  const l = document.getElementById('ocList'); if (!l) return;
-  l.innerHTML = msgs.length ? msgs.map(m => `<div class="oc-m ${m.side === 'a' ? 'a' : 'c'}">${m.has_img ? `<img class="oc-img" data-mid="${m.id}" alt="Скриншот"${ocImgCache[m.id] ? ` src="${ocImgCache[m.id]}"` : ''} onclick="if(this.src)window.open(this.src)">` : ''}${m.text ? `<div>${esc(m.text).replace(/\n/g, '<br>')}</div>` : ''}<span>${new Date(m.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>`).join('') : '<div class="orders-empty">Напишите, если что-то не так с заказом. Ответим сюда.</div>';
-  l.scrollTop = l.scrollHeight;
-  l.querySelectorAll('img.oc-img:not([src])').forEach(async im => {
-    const mid = im.dataset.mid, oid = ocId;
-    try { const r = await fetch(API_BASE() + '/api/orders/' + oid + '/msgs/' + mid + '/img', { headers: authHeaders() }); if (!r.ok) return; ocImgCache[mid] = URL.createObjectURL(await r.blob()); im.src = ocImgCache[mid]; l.scrollTop = l.scrollHeight; } catch (e) {}
-  });
-}
-var ocImgCache = {}, ocImg = '';
-function ocClear() { ocImg = ''; const f = document.getElementById('ocFile'); if (f) f.value = ''; const p = document.getElementById('ocPrev'); if (p) p.hidden = true; }
-function ocPick(inp) {
-  const f = inp.files && inp.files[0]; if (!f) return;
-  if (!/^image\//.test(f.type)) { dkToast('Выберите картинку'); inp.value = ''; return; }
-  const u = URL.createObjectURL(f), im = new Image();
-  im.onload = () => {
-    let out = '';
-    for (const [mx, q] of [[1280, .72], [1000, .65], [800, .6]]) {
-      const k = Math.min(1, mx / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', q); if (out.length < 430000) break;
-    }
-    URL.revokeObjectURL(u);
-    if (out.length >= 450000) { dkToast('Фото слишком большое, выберите другое'); inp.value = ''; return; }
-    ocImg = out; document.getElementById('ocPrevImg').src = out; document.getElementById('ocPrev').hidden = false;
-  };
-  im.onerror = () => { URL.revokeObjectURL(u); dkToast('Не удалось открыть фото'); inp.value = ''; };
-  im.src = u;
-}
-async function ocLoad(first) {
-  if (!ocId) return;
-  try {
-    const r = await fetch(API_BASE() + '/api/orders/' + ocId + '/msgs', { headers: authHeaders() });
-    if (r.status === 401) { closeOrderChat(); toggleAuthModal(); return; }
-    if (!r.ok) { if (first) document.getElementById('ocList').innerHTML = '<div class="orders-empty">Чат доступен только для ваших заказов. Войдите в тот аккаунт, с которого оформляли.</div>'; return; }
-    const d = await r.json(), msgs = d.msgs || [], last = msgs.length ? msgs[msgs.length - 1].id : 0;
-    if (first || last !== ocLast) { ocLast = last; ocRender(msgs); }
-    unreadPoll();
-  } catch (e) {}
-}
 function ocAiRender() {
   const l = document.getElementById('ocList'); if (!l) return;
-  l.innerHTML = ocAi.map(m => `<div class="oc-m ${m.role === 'user' ? 'c' : 'a'}">${esc(m.content)}</div>`).join('') + (ocAiBusy ? '<div class="oc-m a">…</div>' : '');
+  l.innerHTML = ocAi.map(m => m.html ? `<div class="oc-m a">${m.html}</div>` : `<div class="oc-m ${m.role === 'user' ? 'c' : 'a'}">${esc(m.content)}</div>`).join('') + (ocAiBusy ? '<div class="oc-m a">…</div>' : '');
   l.scrollTop = l.scrollHeight;
 }
-function ocSetMode(mode) {
-  ocMode = mode;
-  const m = document.getElementById('ocModal'); if (m) m.classList.toggle('oc-ai', mode === 'ai');
-  const c = document.getElementById('ocCall'); if (c) c.hidden = mode !== 'ai';
-  const n = document.getElementById('ocNote'); if (n) n.hidden = mode === 'ai';
-  const i = document.getElementById('ocInput'); if (i) i.placeholder = mode === 'ai' ? 'Спросите помощника…' : 'Сообщение…';
-}
-function ocHuman() {
-  ocSetMode('human'); ocLast = -1;
-  document.getElementById('ocList').innerHTML = '<div class="orders-empty">Загружаем…</div>';
-  ocLoad(true); clearInterval(ocTimer); ocTimer = setInterval(() => { if (!document.hidden) ocLoad(false); }, 7000);
-}
-async function openOrderChat(id, label, human) {
+function ocHuman() { ocAi.push({ role: 'assistant', html: 'Соединяю с поддержкой:' + OC_SUPPORT_LINKS }); ocAiRender(); }
+function openOrderChat(id, label) {
   if (!getCurrentUser()) { toggleAuthModal(); return; }
-  ocId = id; ocLast = -1; ocAi = []; ocAiBusy = false; clearInterval(ocTimer);
+  ocId = id; ocAi = [{ role: 'assistant', content: 'Здравствуйте! Я помощник Diamond.kg. Спросите про заказ №' + id + ': статус, сроки, оплата. Если не смогу помочь, позову поддержку.' }]; ocAiBusy = false;
   document.getElementById('ocSub').textContent = (label ? label + ' · ' : '') + '№' + id;
-  document.getElementById('ocList').innerHTML = '<div class="orders-empty">Загружаем…</div>';
   document.getElementById('ocModal').hidden = false;
-  try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
-  let ai = false;
-  if (!human) {
-    try {
-      if (window._dkAi === undefined) { const r = await fetch(API_BASE() + '/api/chat/status'); window._dkAi = r.ok ? !!(await r.json()).ai : false; }
-      ai = window._dkAi;
-      if (ai) { const r = await fetch(API_BASE() + '/api/orders/' + id + '/msgs', { headers: authHeaders() }); if (r.ok && ((await r.json()).msgs || []).length) ai = false; } // уже есть переписка с владельцем
-    } catch (e) { ai = false; }
-  }
-  if (ocId !== id) return;
-  if (!ai) { ocHuman(); }
-  else { ocSetMode('ai'); ocAi = [{ role: 'assistant', content: 'Здравствуйте! Я помощник Diamond.kg. Спросите про заказ №' + id + ': статус, сроки, оплата. Если не смогу помочь, позову владельца.' }]; ocAiRender(); }
+  ocAiRender();
   setTimeout(() => { const i = document.getElementById('ocInput'); if (i) i.focus(); }, 50);
 }
 async function ocAiSend(text) {
   ocAi.push({ role: 'user', content: text }); ocAiBusy = true; ocAiRender();
   try {
-    const r = await fetch(API_BASE() + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ messages: ocAi.slice(-14), order: ocId, sid: 'oc' + ocId }) });
+    const r = await fetch(API_BASE() + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ messages: ocAi.filter(m => !m.html).slice(-14), order: ocId, sid: 'oc' + ocId }) });
     const d = await r.json().catch(() => ({}));
     ocAiBusy = false;
-    if (!r.ok) { ocAi.push({ role: 'assistant', content: d.error || 'Помощник сейчас недоступен. Нажмите «Позвать владельца».' }); ocAiRender(); return; }
-    ocAi.push({ role: 'assistant', content: d.reply || 'Не получилось ответить. Нажмите «Позвать владельца».' });
-    if ((d.actions || []).some(a => a.type === 'handoff')) { ocHuman(); dkToast('Передано владельцу, ответ придёт в этот чат'); } else ocAiRender();
+    if (!r.ok) { ocAi.push({ role: 'assistant', content: d.error || 'Помощник сейчас недоступен.' }); ocHuman(); return; }
+    ocAi.push({ role: 'assistant', content: d.reply || 'Не получилось ответить.' });
+    if ((d.actions || []).some(a => a.type === 'handoff')) ocHuman(); else ocAiRender();
   } catch (e) { ocAiBusy = false; ocAi.push({ role: 'assistant', content: 'Нет связи с сервером. Попробуйте ещё раз.' }); ocAiRender(); }
 }
-function closeOrderChat() { ocClear(); ocId = ''; clearInterval(ocTimer); const m = document.getElementById('ocModal'); if (m) m.hidden = true; }
-async function sendOrderChat(ev) {
+function closeOrderChat() { ocId = ''; const m = document.getElementById('ocModal'); if (m) m.hidden = true; }
+function sendOrderChat(ev) {
   ev.preventDefault();
-  const i = document.getElementById('ocInput'), b = document.getElementById('ocSend'), text = i.value.trim(); if ((!text && !ocImg) || !ocId) return;
-  if (ocMode === 'ai') { if (!text || ocAiBusy) return; i.value = ''; ocAiSend(text); return; }
-  b.disabled = true;
-  try {
-    const r = await fetch(API_BASE() + '/api/orders/' + ocId + '/msgs', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ text, img: ocImg || undefined }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { dkToast(d.error || 'Не удалось отправить'); } else { i.value = ''; ocClear(); await ocLoad(true); }
-  } catch (e) { dkToast('Нет связи с сервером'); }
-  b.disabled = false; i.focus();
+  const i = document.getElementById('ocInput'), text = i.value.trim(); if (!text || ocAiBusy || !ocId) return;
+  i.value = ''; ocAiSend(text);
 }
-async function unreadPoll() {
-  if (!getCurrentUser() || !window.DK_API) return;
+function placeBanner(el) {
+  const nv = document.querySelector('nav'); el.style.top = (nv ? Math.round(nv.getBoundingClientRect().bottom) : 0) + 'px';
+  document.documentElement.style.setProperty('--bnH', el.offsetHeight + 'px'); document.body.classList.add('has-banner');
+}
+window.addEventListener('resize', () => { const el = document.getElementById('siteBanner'); if (el) placeBanner(el); });
+async function loadBanner() {
   try {
-    const r = await fetch(API_BASE() + '/api/my/msgs/unread', { headers: authHeaders() });
-    if (!r.ok) return;
-    const d = await r.json(), total = ocId ? 0 : (d.total || 0);
-    document.querySelectorAll('#bn-profile, #navBal').forEach(e => e.classList.toggle('has-new', total > 0));
-    if (total > 0 && total !== unreadSeen && unreadSeen !== -2) {
-      const f = (d.unread || [])[0] || {};
-      if (unreadSeen !== -1 || total > 0) { dkBeep(); dkToast('💬 Новое сообщение от поддержки по заказу ' + (f.order_id || ''), () => f.order_id && openOrderChat(f.order_id, '', true)); try { if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('Diamond.kg', { body: String(f.text || 'Новое сообщение по заказу').slice(0, 120) }); } catch (e) {} }
-    }
-    unreadSeen = total;
+    const r = await fetch(API_BASE() + '/api/banner'); if (!r.ok) return;
+    const d = await r.json(), t = String(d.text || '').trim(); let el = document.getElementById('siteBanner');
+    let hid = ''; try { hid = sessionStorage.getItem('dk_banner_x') || ''; } catch (e) {}
+    if (!t || hid === t + d.updated_at) { if (el) el.remove(); document.body.classList.remove('has-banner'); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'siteBanner'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.innerHTML = '<span></span><button type="button" aria-label="Скрыть">✕</button>'; el.firstChild.textContent = '📢 ' + t;
+    el.lastChild.onclick = () => { try { sessionStorage.setItem('dk_banner_x', t + d.updated_at); } catch (e) {} el.remove(); document.body.classList.remove('has-banner'); };
+    placeBanner(el);
   } catch (e) {}
 }
 function placeBanner(el) {
@@ -3246,7 +3181,7 @@ async function loadBanner() {
     placeBanner(el);
   } catch (e) {}
 }
-window.addEventListener('load', () => { if (!window.DK_API) return; loadBanner(); setInterval(loadBanner, 60000); setTimeout(unreadPoll, 1500); unreadTimer = setInterval(() => { if (!document.hidden) unreadPoll(); }, 25000); });
+window.addEventListener('load', () => { if (!window.DK_API) return; loadBanner(); setInterval(loadBanner, 60000); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOrderChat(); });
 
 // ---------- Кабинет ----------

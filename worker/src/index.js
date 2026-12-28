@@ -21,7 +21,7 @@ import { CATALOGS, loadCosts, refreshCosts } from './catalog.js';
 import { gamesdropProbe, checkPlayer, comparePrices, regionTest, gdSpeedTest } from './gamesdrop.js';
 import { postToChannel, ensureMarket, createOffer, addOfferPhoto, submitOffer, submitOfferReceipt } from './market.js';
 import { createDeal, viewDeal, dealPaid, dealConfirm, dealProblem, remindDeals } from './deals.js';
-import { startFinikOrder, finikWebhook, cleanupFinik, finikReady } from './finik.js';
+import { startFinikOrder, finikWebhook, cleanupFinik, finikReady, retryStuckFinikOrders } from './finik.js';
 import { loginWithTelegram, walletInfo, startTopup, startWalletOrder, makeLinkCode, adminWallets, adminWalletHistory, adminWalletOp } from './wallet.js';
 import { redeemPromo } from './promo.js';
 import { aiChat, aiReady } from './aichat.js';
@@ -669,6 +669,7 @@ export default {
     ctx.waitUntil(maybeRemindTaxes(env).catch(() => {}));
     ctx.waitUntil(remindDeals(env).catch(() => {}));
     ctx.waitUntil(cleanupFinik(env).catch(() => {}));
+    ctx.waitUntil(retryStuckFinikOrders(env).catch(() => {}));
     ctx.waitUntil(ipaccRemind(env).catch(() => {}));
   },
 };

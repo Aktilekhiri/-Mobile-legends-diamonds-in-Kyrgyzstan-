@@ -118,7 +118,16 @@ export async function finikWebhook(env, req) {
   const f = body.fields || {}, orderId = String(f.paymentId || '').slice(0, 20), tx = String(body.transactionId || body.id || '');
   if (!orderId || !tx) return { status: 200, body: 'no ids' };
   const ins = await env.DB.prepare('INSERT OR IGNORE INTO finik_payments (tx_id, order_id, amount, status, created_at) VALUES (?,?,?,?,?)').bind(tx, orderId, Number(body.amount) || 0, status, Date.now()).run();
-  if (!ins.meta.changes) return { status: 200, body: 'duplicate' };   // повтор вебхука
+  if (!ins.meta.changes) {
+    // повтор вебхука: обычно просто игнорируем, но если в прошлый раз выдача по какой-то причине не прошла
+    // (заказ так и остался «new») — пользуемся этим повтором, чтобы довыдать, а не молчать до следующего сбоя
+    const oo = await env.DB.prepare('SELECT status FROM orders WHERE id = ?').bind(orderId).first().catch(() => null);
+    if (oo && oo.status === 'new') {
+      const r = await confirmOrder(env, orderId);
+      if (r.error) await notify(env, `⚠️ Заказ ${orderId}: повторный вебхук Finik — выдача всё ещё не удаётся (${r.error}).`);
+    }
+    return { status: 200, body: 'duplicate' };
+  }
 
   // пополнение баланса (PaymentId вида TU********)
   if (await handleTopupPayment(env, orderId, Number(body.amount) || 0, tx)) return { status: 200, body: 'ok' };
@@ -155,5 +164,23 @@ export async function cleanupFinik(env) {
       await send(env, o.tg_chat, '⏳ <b>Время на оплату вышло, счёт отменён.</b>\n\nЕсли ты уже оплатил — платёж зачтётся автоматически в ближайшие минуты.\nЕсли нет — начни оплату заново.',
         { reply_markup: { inline_keyboard: [[{ text: '🛒 Оформить заново', callback_data: 'games', style: 'success' }]] } });
     } catch (e) { /* не критично */ }
+  }
+}
+
+// Из cron: защита от сбоя при обработке вебхука (инцидент 28.12.2026, DK-2543 — оплата пришла, finik_payments записан,
+// но заказ остался в «new»: редкий сбой между подтверждением оплаты и выдачей, причина не установлена).
+// Минута форы — обычный путь (вебхук → confirmOrder) успевает отработать сам, сюда попадают только зависшие.
+export async function retryStuckFinikOrders(env) {
+  if (!finikReady(env)) return;
+  await ensure(env);
+  const { results } = await env.DB.prepare(
+    `SELECT o.id FROM orders o JOIN (SELECT order_id, SUM(amount) AS paid FROM finik_payments GROUP BY order_id) f ON f.order_id = o.id
+     WHERE o.method = 'Finik' AND o.status = 'new' AND f.paid + 0.01 >= o.price_kgs AND o.created_at < ?`
+  ).bind(Date.now() - 60000).all();
+  for (const row of results || []) {
+    const r = await confirmOrder(env, row.id);
+    await notify(env, r.error
+      ? `⚠️ Заказ ${row.id}: оплата была, но выдача зависла — авто-восстановление тоже не удалось (${r.error}). Проверьте вручную.`
+      : `🔁 Заказ ${row.id}: оплата была, но выдача зависла (сбой вебхука) — довыдал автоматически по защите от сбоев.`);
   }
 }

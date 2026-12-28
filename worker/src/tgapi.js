@@ -1,6 +1,7 @@
 // Telegram-бот магазина (@diamond_kg_bot): вызовы Bot API и сообщения клиенту о заказе.
 // Работает, только если задан секрет TG_SHOP_BOT_TOKEN. Админ-уведомления уходят в TELEGRAM_CHAT_ID.
 import { defer } from './notify.js';
+import { tokenKey } from './auth.js';
 import { chatLang, enBody, ensureOrderLang } from './i18n.js';
 
 export async function tgApi(env, method, body, timeoutMs = 10000, token) {
@@ -29,9 +30,11 @@ export async function tgApi(env, method, body, timeoutMs = 10000, token) {
 export const send = (env, chat, text, extra = {}) => tgApi(env, 'sendMessage', { chat_id: chat, text: String(text).slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true, ...extra });
 export const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
-// Секрет вебхука выводится из ADMIN_PASSWORD (отдельный секрет заводить не нужно)
+// Секрет вебхука выводится из TOKEN_SECRET (до 28.12.2026 был ADMIN_PASSWORD: зная пароль, можно было подделать нажатия владельца).
+// Без TOKEN_SECRET вебхуки закрыты. keepWebhooks сам перерегистрирует ботов с новым секретом в течение 5 минут.
 export async function webhookSecret(env) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(env.ADMIN_PASSWORD || 'x')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  if (!tokenKey(env)) throw new Error('TOKEN_SECRET не задан');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(tokenKey(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('tg-shop-webhook')));
   return [...mac].map(x => x.toString(16).padStart(2, '0')).join('');
 }

@@ -1,6 +1,8 @@
 name = "mobile-legends-diamonds-in-kyrgyzstan"
 main = "src/index.js"
 compatibility_date = "2025-07-01"
+workers_dev = true      # сайт ходит в API по этому адресу, не выключать
+preview_urls = false    # иначе старые версии (с админкой) открываются по отдельным адресам и работают с боевой базой
 
 [[d1_databases]]
 binding = "DB"

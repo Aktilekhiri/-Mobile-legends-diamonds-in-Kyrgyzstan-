@@ -23,7 +23,6 @@ import { postToChannel, ensureMarket, createOffer, addOfferPhoto, submitOffer, s
 import { createDeal, viewDeal, dealPaid, dealConfirm, dealProblem, remindDeals } from './deals.js';
 import { startFinikOrder, finikWebhook, cleanupFinik, finikReady, retryStuckFinikOrders } from './finik.js';
 import { loginWithTelegram, walletInfo, startTopup, startWalletOrder, makeLinkCode, adminWallets, adminWalletHistory, adminWalletOp } from './wallet.js';
-import { redeemPromo } from './promo.js';
 import { aiChat, aiReady } from './aichat.js';
 import { SHOP } from './shop_data.js';
 import { syncAvailability, offKeys, adminAvailability, adminForceOn, getPromo } from './avail.js';
@@ -284,11 +283,7 @@ export default {
         } catch (e) { /* лог не критичен */ }
         return json(req, r);
       }
-      if (path === '/api/promo/redeem' && m === 'POST') {
-        const b = await req.json().catch(() => ({}));
-        const r = await redeemPromo(env, req.headers.get('CF-Connecting-IP') || 'anon', b, await userFromRequest(req, env));
-        return r.error ? err(req, r.error, r.status || 400) : json(req, r, 201);
-      }
+      // промокоды розыгрыша убраны 28.12.2026 (вместе с веб-админкой): /api/promo/redeem больше нет
       mm = path.match(/^\/api\/orders\/([A-Z0-9-]{4,20})\/receipt$/);
       if (mm && m === 'POST') {
         const len = Number(req.headers.get('Content-Length') || 0);

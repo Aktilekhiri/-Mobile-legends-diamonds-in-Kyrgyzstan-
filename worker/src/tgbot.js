@@ -18,7 +18,6 @@ import { refundRequestAction, requestRefund, refundToBalance } from './orders.js
 import { startTopup, startWalletOrder, linkTelegram, TOPUP_MIN, TOPUP_MAX } from './wallet.js';
 import { ownerForTg, balanceOf, history as walletHistory } from './ledger.js';
 import { aiChat, aiReady } from './aichat.js';
-import { checkPromo, redeemPromo, normCode } from './promo.js';
 import { chatLang, noteChatLang, setChatLang } from './i18n.js';
 import { getPromo, promoNow } from './avail.js';
 // игра из каталога с ценами акции (если на пак действует скидка вслед за FazerCards)
@@ -47,7 +46,7 @@ const setSt = (env, chat, st) => env.DB.prepare('INSERT INTO tg_sessions (chat_i
 const btn = (text, data, style) => style ? { text, callback_data: data, style } : { text, callback_data: data };   // style: primary (синяя) | success (зелёная) | danger (красная)
 const kb = rows => ({ inline_keyboard: rows });
 const CHANNEL = 'https://t.me/topupdiamondskg';
-const MENU = kb([[btn('🎮 Игры', 'games', 'primary')], [btn('🛒 Купить аккаунт', 'acc'), btn('💼 Продать аккаунт', 'sell')], [btn('📋 Мои заказы', 'orders'), btn('💰 Баланс', 'bal')], [btn('🎁 Промокод', 'promo', 'success')], [btn('💬 Поддержка', 'help'), { text: '📣 Наш канал', url: CHANNEL }], [{ text: '📄 Договор оферты', url: 'https://diamond.kg/terms/' }, btn('🌐 Language / Язык', 'lang')]]);
+const MENU = kb([[btn('🎮 Игры', 'games', 'primary')], [btn('🛒 Купить аккаунт', 'acc'), btn('💼 Продать аккаунт', 'sell')], [btn('📋 Мои заказы', 'orders'), btn('💰 Баланс', 'bal')], [btn('💬 Поддержка', 'help'), { text: '📣 Наш канал', url: CHANNEL }], [{ text: '📄 Договор оферты', url: 'https://diamond.kg/terms/' }, btn('🌐 Language / Язык', 'lang')]]);
 const CANCEL = [btn('❌ Отмена', 'menu')];
 const money = n => Number(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
@@ -475,7 +474,7 @@ async function onCallback(env, cq) {
   if (d === 'menu') { await setSt(env, chat, {}); return show(env, chat, mid, welcome(), MENU); }
   if (d === 'lang') { await setChatLang(env, chat, (await chatLang(env, chat)) === 'en' ? 'ru' : 'en'); await setSt(env, chat, {}); return show(env, chat, mid, welcome(), MENU); } // переключить RU ⇄ EN
   if (await onSellCallback(env, cq, d, st)) return;
-  if (d === 'promo') { await setSt(env, chat, { step: 'pc' }); return show(env, chat, mid, '<b>🎁 Промокод</b>\nОтправьте ваш промокод одним сообщением (например, <code>DKG-XXXXXX</code>).\nПромокод даёт бесплатный Weekly Diamond Pass для Mobile Legends и работает только для Global-аккаунтов.', kb([CANCEL])); }
+  // промокоды розыгрыша убраны 28.12.2026 (вместе с веб-админкой): выпускать новые коды было негде
   if (d === 'acc') return showAccounts(env, chat, mid);
   { const a = d.match(/^(ac|ab):(\d+)$/); if (a) return a[1] === 'ac' ? showAccount(env, chat, Number(a[2])) : buyAccount(env, cq, Number(a[2])); }
   if (d === 'games') { await setSt(env, chat, {}); return showGames(env, chat, mid); }
@@ -512,25 +511,7 @@ async function onMessage(env, msg) {
   if (/^\/help/i.test(text)) return showHelp(env, chat, 0);
   const st = await getSt(env, chat); const g = st.g && shopFind(x => x.id === st.g);
   if (SELL_STEPS.includes(st.step)) return onSellMessage(env, chat, msg, st);
-  if (st.step === 'pc' && text) {
-    const c = await checkPromo(env, 'tg:' + chat, text);
-    if (c.error) return send(env, chat, '⚠️ ' + esc(c.error), { reply_markup: kb([CANCEL]) });
-    await setSt(env, chat, { step: 'pi', promo: normCode(text) });
-    return send(env, chat, '✅ Промокод принят.\n\nОтправьте <b>ID и Zone ID</b> вашего аккаунта Mobile Legends одним сообщением через пробел, например: <code>123456789 1234</code>\n⚠️ Только Global-аккаунт: сервер, который начинается на 6, не подходит.', { reply_markup: kb([CANCEL]) });
-  }
-  if (st.step === 'pi' && text) {
-    const parts = text.match(/\d+/g) || [];
-    const pid = validId({ mlbb: true }, parts[0] || ''), zone = validZone(parts[1] || '');
-    if (!pid || !zone) return send(env, chat, '⚠️ Отправьте ID (6–10 цифр) и Zone ID (3–5 цифр) через пробел.', { reply_markup: kb([CANCEL]) });
-    const from = msg.from || {}, who = from.username ? '@' + from.username : (from.first_name || 'клиент');
-    const r = await redeemPromo(env, 'tg:' + chat, { code: st.promo, playerId: pid, serverId: zone }, null, { tgChat: chat, tgUser: who });
-    if (r.error) {
-      if (r.status === 400) return send(env, chat, '⚠️ ' + esc(r.error), { reply_markup: kb([CANCEL]) });
-      await setSt(env, chat, {}); return send(env, chat, '⚠️ ' + esc(r.error), { reply_markup: MENU });
-    }
-    await setSt(env, chat, {});
-    return send(env, chat, `🎁 <b>Промокод активирован!</b>\nЗаказ ${esc(r.id)}: Weekly Diamond Pass для ID <code>${pid}</code> (${zone}). Выдача занимает 1–5 минут, напишем сюда, как только он придёт.`, { reply_markup: kb([[btn('📋 Мои заказы', 'orders')], [btn('« Меню', 'menu')]]) });
-  }
+  // шаги 'pc'/'pi' (ввод промокода) убраны 28.12.2026 вместе с веб-админкой
   if (st.step === 'tu' && text) {
     const n = Math.floor(Number(text.replace(/[^\d]/g, '')));
     if (!(n >= TOPUP_MIN && n <= TOPUP_MAX)) return send(env, chat, `⚠️ Сумма от ${TOPUP_MIN} до ${TOPUP_MAX} сом, например 300.`, { reply_markup: kb([[btn('« Назад', 'bal')]]) });

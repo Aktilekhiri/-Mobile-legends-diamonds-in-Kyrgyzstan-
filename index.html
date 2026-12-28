@@ -1476,24 +1476,7 @@
     <div class="bn-slide bn-game" style="--bg:url(/img/banners/cards.webp?v=3)"><div class="bn-tag">Гифт-карты</div><h3>Подарочные карты и подписки</h3><p>Steam, Google Play, Apple, Netflix, Discord и другие</p><button type="button" class="bn-btn" onclick="setCatTab('gift');document.getElementById('catList').scrollIntoView({behavior:'smooth',block:'start'})">Смотреть →</button></div>
    </div>
    <div class="bn-dots" id="bnDots" role="tablist"></div>
-  <details class="promo-box" id="promo">
-    <summary>🎁 У меня есть промокод</summary>
-    <button type="button" class="bn-close" onclick="bnPromoClose()" aria-label="Закрыть">✕</button>
-    <p class="pm-help">Промокод даёт бесплатный Weekly Diamond Pass для Mobile Legends. Работает только для Global-аккаунтов. Один код — одно использование.</p>
-    <form id="promoForm" onsubmit="return redeemPromoForm(event)" novalidate>
-      <label for="pmCode">Промокод</label>
-      <input type="text" class="input-field" id="pmCode" placeholder="DKG-XXXXXX" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
-      <label for="pmId">ID игрока</label>
-      <input type="text" class="input-field" id="pmId" placeholder="598505997" inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')">
-      <label for="pmZone">Zone ID</label>
-      <input type="text" class="input-field" id="pmZone" placeholder="8403" inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')">
-      <button type="submit" class="btn-primary" id="pmBtn">Получить Weekly Pass</button>
-      <div class="pm-msg" id="pmMsg" role="status" aria-live="polite"></div>
-    </form>
-  </details>
   </div>
-  <style>.promo-box{margin:0 0 22px;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:0 16px}.promo-box summary{cursor:pointer;font-weight:800;padding:14px 0;min-height:44px;list-style:none}.promo-box summary::-webkit-details-marker{display:none}.promo-box[open] summary{border-bottom:1px solid var(--line)}.promo-box .pm-help{color:var(--muted);font-size:14px;margin:12px 0}.promo-box form{padding-bottom:16px}.promo-box label{display:block;font-weight:700;font-size:14px;margin:6px 0}.promo-box .btn-primary{width:100%;min-height:48px;margin-top:6px}.pm-msg{margin-top:12px;font-size:15px;line-height:1.4}.pm-msg.err{color:#C0392B}.pm-msg.ok{color:#15803D;font-weight:700}</style>
-    </div>
     <div class="quick-buy" id="heroPacks"><div class="qb-title">Популярные пакеты</div><div class="qb-grid">
       <button type="button" class="qb-card hot" onclick="quickBuy('Weekly Elite Pack')"><div class="qd"><img class="qd-img" src="/img/packs/mlbb/weekly-elite.webp?v=2" width="64" height="64" alt="" loading="lazy" decoding="async"> Weekly</div><div class="qp">102 Сом</div><div class="qb">Elite Pack −29%</div></button>
       <button type="button" class="qb-card" onclick="quickBuy('Monthly Elite Pack')"><div class="qd"><img class="qd-img" src="/img/packs/mlbb/monthly-elite.webp?v=2" width="64" height="64" alt="" loading="lazy" decoding="async"> Monthly</div><div class="qp">515 Сом</div><div class="qb">Elite Pack −20%</div></button>
@@ -3043,35 +3026,7 @@ async function sendOrderWithReceipt() {
   showSuccessInfo();
 }
 
-// Промокод розыгрыша: бесплатный Weekly Diamond Pass (проверка и выдача на сервере)
-async function redeemPromoForm(ev) {
-  if (ev) ev.preventDefault();
-  const msg = document.getElementById('pmMsg'), btn = document.getElementById('pmBtn');
-  const set = (t, k) => { msg.textContent = t || ''; msg.className = 'pm-msg' + (k ? ' ' + k : ''); };
-  const code = document.getElementById('pmCode').value.trim(), pid = document.getElementById('pmId').value.trim(), zone = document.getElementById('pmZone').value.trim();
-  if (code.replace(/[^A-Za-z0-9]/g, '').length < 6) { set('Введите промокод полностью', 'err'); return false; }
-  if (pid.length < 6 || pid.length > 10 || zone.length < 3 || zone.length > 5) { set('Проверьте ID (6–10 цифр) и Zone ID (3–5 цифр)', 'err'); return false; }
-  if (!window.DK_API) { set('Сервис сейчас недоступен, попробуйте позже', 'err'); return false; }
-  btn.disabled = true; set('Проверяем промокод…', '');
-  try {
-    const r = await fetch(API_BASE() + '/api/promo/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ code, playerId: pid, serverId: zone }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { set(d.error || 'Не удалось применить промокод', 'err'); btn.disabled = false; return false; }
-    set('🎁 Промокод принят! Заказ ' + d.id + ': Weekly Pass выдаётся, обычно 1–5 минут.', 'ok');
-    let n = 0; const sec = d.secret ? '?s=' + encodeURIComponent(d.secret) : '';
-    const tick = async () => {
-      try {
-        const q = await fetch(API_BASE() + '/api/orders/' + encodeURIComponent(d.id) + sec); if (!q.ok) return;
-        const o = await q.json();
-        if (o.status === 'delivered') { set('✅ Готово! Weekly Pass зачислен на аккаунт ' + pid + '. Проверьте игру.', 'ok'); clearInterval(window._pmTimer); }
-        else if (['refunded', 'cancelled', 'refund_due'].includes(o.status)) { set('Возникла проблема с заказом ' + d.id + '. Напишите в поддержку.', 'err'); clearInterval(window._pmTimer); }
-      } catch (e) { /* без статуса */ }
-    };
-    clearInterval(window._pmTimer); window._pmTimer = setInterval(() => { if (++n > 120) { clearInterval(window._pmTimer); return; } tick(); }, 5000);
-  } catch (e) { set('Нет связи с сервером. Попробуйте ещё раз.', 'err'); btn.disabled = false; }
-  return false;
-}
-(function () { try { const c = new URLSearchParams(location.search).get('promo'); if (c) { const el = document.getElementById('pmCode'); if (el) { el.value = c.slice(0, 20); document.getElementById('promo').open = true; } } } catch (e) {} })();
+// Промокоды убраны 28.12.2026 (вместе с веб-админкой, после взлома): не на чем было выпускать коды заново.
 
 // Быстрая оплата через Finik: сервер создаёт заказ и возвращает ссылку на страницу оплаты (банки / QR)
 async function payWithFinik(ui) {
@@ -4313,8 +4268,6 @@ updNightNote(); setInterval(updNightNote, 60000);
   function startAuto() { if (reduce || timer) return; timer = setInterval(() => { if (Date.now() < hold || document.hidden) return; go(idx + 1); }, 5000); }
   function stopAuto() { hold = Date.now() + 12000; }
   ['pointerdown', 'touchstart', 'mouseenter', 'focusin'].forEach(e => tr.addEventListener(e, stopAuto, { passive: true }));
-  window.bnPromoOpen = function () { const p = document.getElementById('promo'); if (!p) return; p.open = true; hold = Date.now() + 600000; p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); const c = document.getElementById('pmCode'); if (c) setTimeout(() => c.focus({ preventScroll: true }), 300); };
-  window.bnPromoClose = function () { const p = document.getElementById('promo'); if (p) p.open = false; hold = Date.now() + 5000; };
   mark(); startAuto();
 })();
 </script>

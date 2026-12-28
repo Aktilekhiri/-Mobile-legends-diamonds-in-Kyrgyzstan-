@@ -68,7 +68,10 @@ window.DK_I18N_EN = {
 ": всё учтём и подберём нужный вариант.": ": we'll take everything into account and find the right option.",
 ": выберите номинал, введите почту, ID игрока и ID сервера, проверьте игрока и введите код. Не в игре и не в «Код выкупа».": ": choose a denomination, enter your e-mail, player ID and server ID, check the player and enter the code. Not in the game and not in \"Redeem code\".",
 ": выберите пакет": ": choose a package",
-": статус, сроки, оплата. Если не смогу помочь, позову владельца.": ": status, timing, payment. If I can't help, I'll call the owner.",
+": статус, сроки, оплата. Если не смогу помочь, позову поддержку.": ": status, timing, payment. If I can't help, I'll connect you with support.",
+"Связаться с поддержкой": "Contact support",
+"Соединяю с поддержкой:": "Connecting you with support:",
+"Отвечает ИИ-помощник. Для срочных вопросов — кнопка выше: WhatsApp или Telegram.": "An AI assistant answers here. For urgent questions use the button above: WhatsApp or Telegram.",
 "? Где найти ID": "? Where to find ID",
 "ADMIN_PASSWORD не задан в Cloudflare": "ADMIN_PASSWORD is not set in Cloudflare",
 "App Store & iTunes (Россия)": "App Store & iTunes (Russia)",
@@ -1269,6 +1272,9 @@ window.DK_I18N_EN = {
 "Привязка невозможна. Напишите в поддержку.": "Linking is not possible. Please contact support.",
 "Заказ только что изменился, проверьте его ещё раз": "The order has just changed, please check it again",
 "Повторная оплата пополнения": "Repeated top-up payment",
-"Перенос долга": "Debt transfer"
+"Перенос долга": "Debt transfer",
+"Не удалось создать оплату. Попробуйте ещё раз или напишите в поддержку.": "Could not create the payment. Try again or contact support.",
+"Нет связи с сервером. Попробуйте ещё раз.": "No connection to the server. Please try again.",
+"Войдите через Google или Telegram, затем нажмите «Повторить».": "Sign in with Google or Telegram, then tap \"Retry\"."
 }
 };

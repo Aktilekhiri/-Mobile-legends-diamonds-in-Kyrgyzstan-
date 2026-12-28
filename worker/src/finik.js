@@ -69,7 +69,7 @@ async function createFinikPaymentNamed(env, o, redirectUrl, qrName) {
   const ts = String(Date.now()), headers = { Host: host, 'x-api-key': env.FINIK_API_KEY, 'x-api-timestamp': ts };
   const signature = await signData(env.FINIK_PRIVATE_KEY, canonical({ method: 'POST', path, headers, body }));
   const res = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': env.FINIK_API_KEY, 'x-api-timestamp': ts, signature }, body: JSON.stringify(body), redirect: 'manual', signal: AbortSignal.timeout(15000) });
-  if (res.status === 302 || res.status === 301) { const loc = res.headers.get('location'); if (loc) return { url: loc }; }
+  if (res.status === 302 || res.status === 301) { const loc = res.headers.get('location'); if (/^https:\/\//.test(loc || '')) return { url: loc }; }
   let msg = ''; try { const j = await res.json(); msg = j.ErrorMessage || ''; } catch (e) { /* не JSON */ }
   return { error: 'Finik: ' + (msg || ('ошибка ' + res.status)).slice(0, 150), status: 502 };
 }

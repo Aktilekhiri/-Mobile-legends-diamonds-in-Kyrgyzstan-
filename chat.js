@@ -72,9 +72,9 @@
             var c = card('Ваш код:<br><b class="dkc-num">' + esc(code).replace(/\n/g, '<br>') + '</b> <button type="button" class="dkc-cp">Копировать</button><div class="dkc-sub">Сохраните код сразу (скриншот).</div>');
             c.querySelector('.dkc-cp').onclick = function () { copy(code, this); };
           }
-        } else if (['cancelled', 'refunded', 'refund_due'].indexOf(d.status) >= 0) {
+        } else if (['cancelled', 'refunded', 'refund_due', 'balance'].indexOf(d.status) >= 0) {
           clearInterval(polls[a.id]);
-          var t2 = 'Заказ ' + a.id + ' отменён' + (d.status === 'cancelled' ? '' : ', деньги вернём') + '. Если нужна помощь, напишите сюда.';
+          var t2 = 'Заказ ' + a.id + ' отменён' + (d.status === 'cancelled' ? '' : d.status === 'balance' ? ', деньги на балансе сайта' : ', деньги вернём') + '. Если нужна помощь, напишите сюда.';
           bubble('assistant', t2); msgs.push({ role: 'assistant', content: t2 }); save();
         }
       }).catch(function () {});
@@ -161,8 +161,9 @@
     try { var u = JSON.parse(localStorage.getItem('dk_user') || 'null'); if (u && u.token) h.Authorization = 'Bearer ' + u.token; } catch (e) {}
     var url = API + '/api/orders' + (how === 'qr' ? '/' + PAY : '');
     fetch(url, { method: 'POST', headers: h, body: JSON.stringify({ region: g.region, pkg: p.k, pkgLabel: p.l, price: p.p, phone: S.phone, playerId: S.pid, serverId: S.srv, method: how === 'qr' ? 'QR (чат)' : 'Mbank/O!Банк (чат)', deferNotify: how !== 'qr' }) })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, st: r.status, j: j }; }); })
       .then(function (x) {
+        if (x.st === 401) { say('Войдите через Google или Telegram, затем нажмите «Повторить».'); S.step = 'confirm'; return chips([{ t: 'Войти', f: function () { try { localStorage.removeItem('dk_user'); } catch (e) {} updateUserUI(); toggleAuthModal(); chips([{ t: 'Повторить', f: function () { place(how); } }]); } }]); }
         if (!x.ok) { say('⚠️ ' + (x.j.error || 'Не получилось оформить заказ') + '. Проверьте данные.'); S.step = 'id'; return chips([{ t: '✏️ Изменить ID', f: askId }, { t: 'В начало', f: menu }]); }
         var j = x.j;
         if (how === 'qr') showAction({ type: 'pay', id: j.id, secret: j.secret, url: j.url, label: p.l, amount: p.p });
@@ -175,7 +176,7 @@
   function onStatus(t) {
     var id = t.toUpperCase().replace(/[^A-Z0-9]/g, ''), nm = id.match(/^(?:DK)?(\d{3,7})$/); if (nm) id = 'DK-' + nm[1];
     if (id.length < 5) return say('Не похоже на код заказа. Он начинается с DK. Напишите ещё раз.');
-    var L = { new: 'ожидает оплаты', manual: 'ожидает проверки оплаты', processing: 'выполняется', delivered: 'выполнен ✅', cancelled: 'отменён', refunded: 'деньги возвращены', refund_due: 'готовится возврат' };
+    var L = { new: 'ожидает оплаты', manual: 'ожидает проверки оплаты', processing: 'выполняется', delivered: 'выполнен ✅', cancelled: 'отменён', refunded: 'деньги возвращены', refund_due: 'готовится возврат', balance: 'не выполнен, деньги на балансе сайта' };
     fetch(API + '/api/orders/' + id).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       say(d ? 'Заказ ' + id + ': ' + (L[d.status] || d.status) + '.' : 'Заказ не найден. Проверьте код.'); S = { step: 'menu' }; menu();
     }).catch(function () { say('Нет связи. Попробуйте позже.'); });

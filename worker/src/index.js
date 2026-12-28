@@ -3,7 +3,7 @@
 const ALLOWED_ORIGINS = ['https://diamond.kg', 'https://www.diamond.kg'];
 import { checkBalance } from './balance.js';
 import { indgmWebhook } from './indgm.js';
-import { loginWithGoogle, getMe, saveContact, listMyOrders, userFromRequest } from './auth.js';
+import { ensureUsersTable, loginWithGoogle, getMe, saveContact, listMyOrders, userFromRequest } from './auth.js';
 import { maybeSendReport } from './report.js';
 import { ipaccRemind } from './ipacc.js';
 import { maybeSendWeekly, maybeRemindTaxes } from './finance.js';
@@ -375,6 +375,7 @@ export default {
     ctx.waitUntil(keepWebhooks(env).catch(() => {}));
     ctx.waitUntil(pollProcessing(env).catch(() => {}));
     ctx.waitUntil(syncAvailability(env).catch(() => {}));
+    ctx.waitUntil(ensureUsersTable(env).catch(e => console.log('users: ' + e.message)));
     ctx.waitUntil(checkBalance(env).catch(() => {}));
     ctx.waitUntil(maybeSendReport(env).catch(() => {}));
     ctx.waitUntil(maybeSendWeekly(env).catch(() => {}));

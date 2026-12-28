@@ -734,7 +734,7 @@ html[data-theme="dark"] #dust i,html[data-theme="blue"] #dust i{opacity:.8}
 #siteBanner{display:flex;gap:10px;align-items:center;justify-content:center;padding:10px 14px;background:#FFC83D;color:#1b1500;font-weight:700;font-size:.92rem;text-align:center;position:fixed;left:0;right:0;top:68px;z-index:90}
 body.has-banner .page{margin-top:var(--bnH,0)}
 #siteBanner button{background:none;border:0;color:inherit;font-size:1rem;cursor:pointer;padding:4px 8px}
-#ocModal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+#ocModal{position:fixed;inset:0;z-index:320;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
 #ocModal[hidden],#dkToast[hidden]{display:none}
 .oc-card{width:100%;max-width:520px;height:min(86vh,640px);display:flex;flex-direction:column;background:var(--bg);color:var(--text,inherit);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:14px}
 @media(min-width:700px){#ocModal{align-items:center}.oc-card{border-radius:22px}}

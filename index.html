@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head><script>if(top!==self){try{void top.location.href}catch(e){document.documentElement.style.display='none';try{top.location=self.location}catch(e2){}}}</script>
-<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=4';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
+<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=5';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
+<script>/* секрет заказа прячем из адреса до загрузки аналитики */try{var dkU=new URL(location.href),dkC=dkU.searchParams.get('order')||dkU.searchParams.get('paid'),dkS2=dkU.searchParams.get('s');if(dkC&&dkS2){if(!localStorage.getItem('dk_sec_'+dkC))localStorage.setItem('dk_sec_'+dkC,dkS2);window.dkSec=localStorage.getItem('dk_sec_'+dkC)||dkS2;dkU.searchParams.delete('s');history.replaceState(history.state,'',dkU)}}catch(e){}</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-8VHWSKPLBM"></script>
 <script>
@@ -1335,7 +1336,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=146">
+<link rel="stylesheet" href="theme.css?v=147">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -3042,11 +3043,11 @@ async function payWithFinik(ui) {
       body: JSON.stringify({ lang: document.documentElement.lang === 'en' ? 'en' : 'ru', playerId: currentOrder.playerId, serverId: currentOrder.serverId, region: currentOrder.region, pkg: currentOrder.packageName, pkgLabel: currentOrder.label, price: currentOrder.price, qty: currentOrder.qty || 1, phone }) });
     const d = await resp.json().catch(() => ({}));
     if (resp.status === 401) { try { localStorage.removeItem('dk_user'); } catch (e) {} updateUserUI(); loginRequired(); }
-    if (!resp.ok || !d.url) { set(d.error || 'Не удалось создать оплату. Переведите вручную ниже.', 'err'); btn.disabled = false; return; }
+    if (!resp.ok || !d.url) { set(d.error || 'Не удалось создать оплату. Попробуйте ещё раз или напишите в поддержку.', 'err'); btn.disabled = false; return; }
     try { if (d.secret) localStorage.setItem('dk_sec_' + d.id, d.secret); } catch (e) {}
     set('Переходим к оплате…', 'ok');
     location.href = d.url;   // сразу в банк: одно нажатие. Назад банк вернёт на страницу заказа (?order=)
-  } catch (e) { set('Нет связи с сервером. Переведите вручную ниже.', 'err'); btn.disabled = false; }
+  } catch (e) { set('Нет связи с сервером. Попробуйте ещё раз.', 'err'); btn.disabled = false; }
 }
 document.addEventListener('DOMContentLoaded', () => { try { if (!window.DK_API) return; const show = p => { window.FAST_PAY = p; const b = document.getElementById('finikBox'); if (b) b.hidden = false; };
   const off = () => { const o = document.getElementById('finikOff'); if (o) o.hidden = false; };
@@ -3285,8 +3286,8 @@ function openOrderPage(code, sec) { opStop(); _opCode = code; _opSec = sec || ''
   try {
     const q = new URLSearchParams(location.search), code = q.get('order') || q.get('paid');
     if (!code || !/^DK(?:-\d{3,7}|[A-Z0-9]{8})$/.test(code)) return;
-    let sec = q.get('s') || '';
-    try { if (sec) localStorage.setItem('dk_sec_' + code, sec); else sec = localStorage.getItem('dk_sec_' + code) || ''; } catch (e) {}
+    let sec = window.dkSec || q.get('s') || '';
+    try { if (!sec) sec = localStorage.getItem('dk_sec_' + code) || ''; } catch (e) {}
     window.addEventListener('load', () => openOrderPage(code, sec));
   } catch (e) {}
 })();
@@ -3821,8 +3822,8 @@ async function renderOrders() {
         ${waitCard(o)}
         ${o.delivery && o.status === 'delivered' ? `<div class="suc-delivery" id="dl-${esc(o.id)}"></div>` : ''}
         ${o.pay_url ? `<div class="hist-pay"><a class="btn-primary" href="${esc(o.pay_url)}" rel="noopener">💳 Оплатить ${esc(o.price_kgs)} сом</a><span class="hist-pay-t">Осталось ~${mins} мин</span></div>` : ''}
-        ${o.status === 'delivered' && !o.reviewed ? `<div class="rv-slot" id="rv-${esc(o.id)}"><button type="button" class="link-btn" onclick="reviewWidget(document.getElementById('rv-${esc(o.id)}'),'${esc(o.id)}','')">⭐ Оставить отзыв</button></div>` : ''}
-        ${o.status === 'delivered' ? `<button type="button" class="link-btn" onclick="repeatOrder('${esc(o.id)}')">↻ Повторить заказ</button>` : ''}
+        ${o.status === 'delivered' && !o.reviewed ? `<div class="rv-slot" id="rv-${esc(o.id)}"><button type="button" class="link-btn" data-i="${esc(o.id)}" onclick="reviewWidget(this.parentNode,this.dataset.i,'')">⭐ Оставить отзыв</button></div>` : ''}
+        ${o.status === 'delivered' ? `<button type="button" class="link-btn" data-i="${esc(o.id)}" onclick="repeatOrder(this.dataset.i)">↻ Повторить заказ</button>` : ''}
         <div class="hist-bot"><span class="hist-st ${st[1]}">${esc(st[0])}</span><span>${esc(when)} · ${esc(o.method)} · №${esc(o.id)}</span></div><button type="button" class="oc-open" data-i="${esc(o.id)}" data-l="${esc(o.pkg_label)}" onclick="openOrderChat(this.dataset.i,this.dataset.l)">💬 Написать по заказу</button></div>`;
     }).join('');
     orders.forEach(o => { if (o.delivery && o.status === 'delivered') { const el = document.getElementById('dl-' + o.id); if (el) renderDelivery(el, o.region, o.delivery); } });
@@ -3885,7 +3886,7 @@ syncThemePicker(); { const m0 = document.querySelector('meta[name="theme-color"]
 (function(){ try {
   if (!history.state) history.replaceState({ p: 'home' }, '');
   const g = new URLSearchParams(location.search).get('game');
-  if (g && GUIDE_GAMES[g]) { location.replace(GUIDE_GAMES[g][1]); }
+  if (g && Object.hasOwn(GUIDE_GAMES, g)) { location.replace(GUIDE_GAMES[g][1]); }
   else if (g && CAT_DISABLED.includes(g)) { showNotice('Пока что недоступно. Мы работаем над возвращением, попробуйте позже.'); }
   else if (g && (g === 'mlbb' || gamesData[g])) { changeGame(g); showPage('topup'); restoreLastId(); }
   if (g) { const q = new URLSearchParams(location.search); q.delete('game'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } // адрес чистим: иначе обновление страницы снова открывает ту же игру
@@ -4238,7 +4239,7 @@ g.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.ta
 function updNightNote() { try { const on = bishkekHour() < 8; document.querySelectorAll('.night-note').forEach(e => e.classList.toggle('on', on)); } catch (e) {} }
 updNightNote(); setInterval(updNightNote, 60000);
 </script>
-<script src="/chat.js?v=7" defer></script>
+<script src="/chat.js?v=8" defer></script>
 <script>
 // ===== Баннер-карусель на главной =====
 (function () {
@@ -4297,7 +4298,7 @@ async function loadRepeat() {
     }
     if (!pick.length) return;
     const mask = v => { v = String(v || ''); return v.length > 4 ? v.slice(0, 3) + '•••' + v.slice(-2) : v; };
-    list.innerHTML = pick.map(o => `<button type="button" class="hm-rep-c" onclick="repeatOrder('${esc(o.id)}')"><img src="/img/games/${repGame(o)}.webp" width="40" height="40" alt="" loading="lazy" decoding="async"><span><b>${esc(o.pkg_label)}</b><small>${esc((gamesData[repGame(o)] || {}).name || 'Mobile Legends')}${o.player_id && o.player_id !== '-' ? ' · ID ' + esc(mask(o.player_id)) : ''}</small></span><i aria-hidden="true">↻</i></button>`).join('');
+    list.innerHTML = pick.map(o => `<button type="button" class="hm-rep-c" data-i="${esc(o.id)}" onclick="repeatOrder(this.dataset.i)"><img src="/img/games/${repGame(o)}.webp" width="40" height="40" alt="" loading="lazy" decoding="async"><span><b>${esc(o.pkg_label)}</b><small>${esc((gamesData[repGame(o)] || {}).name || 'Mobile Legends')}${o.player_id && o.player_id !== '-' ? ' · ID ' + esc(mask(o.player_id)) : ''}</small></span><i aria-hidden="true">↻</i></button>`).join('');
     box.hidden = false;
   } catch (e) { /* без блока */ }
 }

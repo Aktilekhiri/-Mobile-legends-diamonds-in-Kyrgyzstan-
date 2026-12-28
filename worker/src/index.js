@@ -245,41 +245,10 @@ export default {
         return r.error ? err(req, r.error, r.status || 400) : json(req, r, 201);
       }
 
-      // вход
-      if (path === '/api/login' && m === 'POST') {
-        if (!env.ADMIN_PASSWORD) return err(req, 'ADMIN_PASSWORD не задан в Cloudflare', 500);
-        if (!tokenKey(env)) return err(req, 'TOKEN_SECRET не задан в Cloudflare (случайная строка от 32 символов)', 503);
-        if ((req.headers.get('CF-IPCountry') || '') === 'T1') return err(req, 'Недоступно', 403);   // вход админа из сети Tor закрыт: перебор пароля шёл через Tor
-        const b = await req.json().catch(() => ({}));
-        // защита от перебора (инцидент 28.12.2026: старая версия проверяла COUNT() и только потом писала INSERT —
-        // 40 параллельных попыток с одного IP прошли проверку одновременно, до того как хоть одна записалась.
-        // Теперь инкремент и проверка — один атомарный SQL-запрос (INSERT ... ON CONFLICT ... RETURNING),
-        // считается КАЖДАЯ попытка входа (верная и неверная), а не только неверные — так параллельный залп не проходит.
-        const lwho = 'adm:' + (req.headers.get('CF-Connecting-IP') || 'x').slice(0, 45);
-        const now = Date.now(), WIN = 900000;
-        try {
-          await env.DB.prepare('CREATE TABLE IF NOT EXISTS login_fails (who TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, win_start INTEGER NOT NULL)').run();
-          const row = await env.DB.prepare(
-            `INSERT INTO login_fails (who, n, win_start) VALUES (?, 1, ?)
-             ON CONFLICT(who) DO UPDATE SET
-               n = CASE WHEN win_start < ? THEN 1 ELSE n + 1 END,
-               win_start = CASE WHEN win_start < ? THEN ? ELSE win_start END
-             RETURNING n`
-          ).bind(lwho, now, now - WIN, now - WIN, now).first();
-          if (row && row.n > 5) return err(req, 'Слишком много попыток. Подождите 15 минут.', 429);
-          const grow = await env.DB.prepare(
-            `INSERT INTO login_fails (who, n, win_start) VALUES ('adm:*', 1, ?)
-             ON CONFLICT(who) DO UPDATE SET
-               n = CASE WHEN win_start < ? THEN 1 ELSE n + 1 END,
-               win_start = CASE WHEN win_start < ? THEN ? ELSE win_start END
-             RETURNING n`
-          ).bind(now, now - WIN, now - WIN, now).first();   // общий предел: перебор с разных IP
-          if (grow && grow.n > 20) { if (grow.n === 21) await notify(env, '🛡 Идёт перебор пароля админки (20+ попыток за 15 минут с разных IP). Вход заблокирован на 15 минут.'); return err(req, 'Слишком много попыток. Подождите 15 минут.', 429); }
-        } catch (e) { return err(req, 'Вход временно недоступен, попробуйте позже', 503); }
-        const ok = safeEqual(String(b.password || ''), String(env.ADMIN_PASSWORD));
-        if (!ok) { await new Promise(r => setTimeout(r, 1000)); return err(req, 'Неверный пароль', 401); }
-        return json(req, { token: await makeToken(env) });
-      }
+      // вход в админку ОТКЛЮЧЁН НАВСЕГДА (решение от 28.12.2026, после второго взлома за две недели):
+      // веб-панели администратора больше нет — весь административный доступ только через Клода по его прямому доступу
+      // к D1/FazerCards, не через сеть. Пароль и подбор больше не атакуются, потому что входить больше некуда.
+      if (path === '/api/login' && m === 'POST') return err(req, 'Админка отключена', 410);
 
       // ----- заказы (публично) -----
       if (path === '/api/orders' && m === 'POST') {
@@ -471,11 +440,11 @@ export default {
 
       // ----- админ -----
       if (path.startsWith('/api/admin')) {
-        // ЭКСТРЕННАЯ БЛОКИРОВКА (инцидент 28.12.2026): кто-то зашёл в админку и начислил себе 95 сом
-        // ("pentest PoC" в wallet_tx), потратил на Telegram Stars (заказ DK-2559). Админка полностью
-        // закрыта, даже с верным токеном, пока Актилек не сменит ADMIN_PASSWORD и TOKEN_SECRET в Cloudflare.
-        // Снять блокировку: удалить этот return после смены секретов.
-        return err(req, 'Админка временно отключена: инцидент безопасности', 503);
+        // ВЕБ-АДМИНКА ОТКЛЮЧЕНА НАВСЕГДА (решение от 28.12.2026, после второго взлома за две недели —
+        // взломщик начислил себе баланс и выдал Telegram Stars на реальные деньги, см. git log).
+        // Весь административный доступ теперь только через Клода (прямой доступ к D1/FazerCards вне сети) —
+        // атаковать через HTTP больше нечего. Код ниже оставлен как справка по логике, но недостижим.
+        return err(req, 'Админка отключена', 410);
         if (!(await isAdmin(req, env))) return err(req, 'Нужен вход', 401);
         // отдельный изолированный модуль «Финансы и учёт ИП» (worker/src/ipacc.js, таблицы ip_accounting_*)
         if (path === '/api/admin/gamesdrop/probe' && m === 'POST') { const b = await req.json().catch(() => ({})); if (b.speedtest) return json(req, await gdSpeedTest(env, b)); if (b.regiontest) return json(req, await regionTest(env, !!b.deep, b.id ? { id: b.id, server: b.server } : null)); if (b.compare) return json(req, await comparePrices(env, { global: CATALOGS.global, russia: CATALOGS.russia, pubg: CATALOGS.pubg })); return json(req, await gamesdropProbe(env, b)); }

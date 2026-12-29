@@ -1,7 +1,7 @@
 // Заказы: приём с сайта, подтверждение оплаты админом, выдача через FazerCards, возврат.
 import { CATALOGS, GAMES, MAX_AUTO_COST_USD, USD_KGS, OFF_PKGS, MLBB_REGIONS, catEntry, starsPrice } from './catalog.js';
 import { fzCreateOrder, fzGetOrder, FZ_READY } from './fazercards.js';
-import { isPkgOff, markPkgOff, getPromo } from './avail.js';
+import { isPkgOff, isGameOff, GAME_OFF_TEXT, markPkgOff, getPromo } from './avail.js';
 // Наборы уровня Free Fire покупаются один раз и доступны не каждому игроку: «unavailable» по заказу значит «недоступно этому аккаунту», пак у всех не прячем
 const PER_PLAYER_PKG = pkg => /^level_up_package_/.test(String(pkg || ''));
 import { notify, notifyPhoto, defer } from './notify.js';
@@ -135,6 +135,7 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
       if (bl) return { error: 'Заказ невозможен. Напишите в поддержку.', status: 403 };
     } catch (e) { /* без проверки не блокируем */ }
   }
+  if (!opts.promo && await isGameOff(env, region)) return { error: GAME_OFF_TEXT, status: 503 };
   if (!opts.promo && (OFF_PKGS.includes(region + ':' + pkg) || await isPkgOff(env, region + ':' + pkg))) return { error: 'Этот пакет временно недоступен. Выберите другой или попробуйте позже.' };
   const cat0 = catEntry(region, pkg);
   const refPack = ((SHOP.find(x => x.id === region) || { packs: [] }).packs.find(x => x.k === pkg)) || null;

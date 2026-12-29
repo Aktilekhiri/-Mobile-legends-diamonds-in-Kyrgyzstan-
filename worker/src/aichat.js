@@ -5,6 +5,7 @@
 // Необязательно: AI_MODEL (по умолчанию claude-haiku-5-5), AI_PER_HOUR (сообщений с одного IP в час, 40), AI_PER_DAY (всего в сутки, 800).
 import { SHOP } from './shop_data.js';
 import { createOrder } from './orders.js';
+import { isGameOff, GAME_OFF_TEXT } from './avail.js';
 import { startFinikOrder, finikReady } from './finik.js';
 import { notify } from './notify.js';
 import { ipNet } from './blocklist.js';
@@ -97,6 +98,7 @@ async function runTool(env, name, a, ctx) {
   try {
     if (name === 'list_packages') {
       const g = gameById(a.game_id); if (!g) return { error: 'Нет такой игры. Допустимые id: ' + SHOP.map(x => x.id).join(', ') };
+      if (await isGameOff(env, g.id)) return { error: g.name + ': ' + GAME_OFF_TEXT };
       return { game: g.name, needs: needs(g), servers: g.servers ? g.servers.map(s => ({ v: s.v, l: s.l })) : undefined, packages: g.packs.map(p => ({ k: p.k, label: p.l, price_kgs: p.p, first_topup_only: p.first ? true : undefined })) };
     }
     if (name === 'get_order_status') {

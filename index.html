@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head><script>if(top!==self){try{void top.location.href}catch(e){document.documentElement.style.display='none';try{top.location=self.location}catch(e2){}}}</script>
-<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=6';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
+<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=7';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
 <script>/* секрет заказа прячем из адреса до загрузки аналитики */try{var dkU=new URL(location.href),dkC=dkU.searchParams.get('order')||dkU.searchParams.get('paid'),dkS2=dkU.searchParams.get('s');if(dkC&&dkS2){if(!localStorage.getItem('dk_sec_'+dkC))localStorage.setItem('dk_sec_'+dkC,dkS2);window.dkSec=localStorage.getItem('dk_sec_'+dkC)||dkS2;dkU.searchParams.delete('s');history.replaceState(history.state,'',dkU)}}catch(e){}</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-8VHWSKPLBM"></script>
@@ -2031,7 +2031,8 @@ const OFF_PKGS = [];
 // Паки, которых нет у поставщика: список приходит с сервера (автопроверка каталога раз в 15 минут)
 let OFF_DYN = new Set();
 function packKey(p) { return p.key || p.k || (p.type === 'pass' ? p.name : p.diam + '+' + (p.bonus || 0)); }
-function isOffPack(regionKey, p) { const k = regionKey + ':' + packKey(p); return OFF_PKGS.includes(k) || OFF_DYN.has(k); }
+function isOffPack(regionKey, p) { const k = regionKey + ':' + packKey(p); return OFF_PKGS.includes(k) || OFF_DYN.has(k) || gameOff(regionKey); }
+function gameOff(id) { return OFF_DYN.has(id + ':*'); }   // вся игра временно выключена
 // Скидка дня (четверг — самый слабый день, суббота, воскресенье; время Бишкека, UTC+6) на ходовые пакеты
 // Скидка дня отключена 14.12.2026: за 2 выходных заказов −25%, маржа −40% (правила пустые, код оставлен для возможного возврата)
 const SALE = { pct: 5, rules: {} };
@@ -2499,7 +2500,7 @@ function renderPackages() {
   renderGamePromo();
   { const e = document.getElementById('saleNote'), rk = packages[0] && packages[0].region;
     if (e) { const has = rk && SALE.rules[rk]; e.hidden = !has; e.textContent = has ? (isWeekendSale() ? `🔥 Скидка дня −${SALE.pct}% на ходовые пакеты (четверг, суббота, воскресенье)` : `🔥 В четверг, субботу и воскресенье −${SALE.pct}% на ходовые пакеты`) : ''; } }
-  { const sc = document.getElementById('starsCustom'); if (sc) sc.hidden = currentGame !== 'tgstars'; }
+  { const sc = document.getElementById('starsCustom'); if (sc) sc.hidden = currentGame !== 'tgstars' || gameOff('tgstars'); }
   const ask = document.getElementById('pkgAsk');   // подсказка: нужного пакета нет в списке
   if (ask) { if (currentGame === 'mlbb') { ask.innerHTML = '💬 Не нашли подходящее количество алмазов или цену? Напишите нам в <a href="https://wa.me/996555920204" target="_blank" rel="noopener">WhatsApp</a> или в <a href="https://t.me/DiamondKgSupport" target="_blank" rel="noopener">Telegram</a>: всё учтём и подберём нужный вариант.'; ask.hidden = false; } else { ask.hidden = true; ask.innerHTML = ''; } }
   const grid = document.getElementById('packagesGrid'), tabsEl = document.getElementById('pkgTabs');
@@ -2512,6 +2513,7 @@ function renderPackages() {
   const list = [...list0.filter(p => p.sale), ...list0.filter(p => !p.sale)];   // пакеты со скидкой дня показываем первыми
   let lastType = null, lastOut = false, lastSale = false;
   const oneGroup = list.length > 0 && list.every(p => p.type === list[0].type);   // один тип пакетов: заголовок группы не нужен (например, Robux)
+  if (gameOff(currentRegion)) { grid.innerHTML = '<div style="grid-column:1/-1;padding:20px;text-align:center;line-height:1.5"><div style="font-size:1.6rem" aria-hidden="true">⏳</div><b>Временно недоступно: сбой у поставщика. Попробуйте через несколько часов.</b></div>'; return; }
   grid.innerHTML = (currentGame === 'freefire' && pkgTab === 'Наборы уровня' ? lvVideoCard() : currentGame === 'roblox' ? rbVideoCard() : '') + list.map(p => {
     let head = '';
     if (p.sale && !lastSale) { head = `<div class="pkg-group">🔥 Акция</div>`; lastSale = true; }

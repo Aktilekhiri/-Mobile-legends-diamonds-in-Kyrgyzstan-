@@ -1058,6 +1058,7 @@ window.DK_I18N_EN = {
 "Этот аккаунт уже покупает другой человек": "Someone else is already buying this account",
 "Этот аккаунт уже продан. Напишите нам — подберём похожий.": "This account has already been sold. Message us — we'll find a similar one.",
 "Этот пак не отключён автоматически": "This pack was not disabled automatically",
+"Временно недоступно: сбой у поставщика. Попробуйте через несколько часов.": "Temporarily unavailable: a problem on the supplier side. Please try again in a few hours.",
 "Этот пакет временно недоступен. Выберите другой или попробуйте позже.": "This package is temporarily unavailable. Choose another one or try later.",
 "Этот промокод уже использован.": "This promo code has already been used.",
 "Я ещё ни разу не пополнял этот аккаунт": "I have never topped up this account before",

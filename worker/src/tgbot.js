@@ -20,7 +20,7 @@ import { startTopup, startWalletOrder, linkTelegram, linkTarget, TOPUP_MIN, TOPU
 import { ownerForTg, balanceOf, history as walletHistory } from './ledger.js';
 import { aiChat, aiReady } from './aichat.js';
 import { chatLang, noteChatLang, setChatLang } from './i18n.js';
-import { getPromo, promoNow } from './avail.js';
+import { getPromo, promoNow, isGameOff, GAME_OFF_TEXT } from './avail.js';
 // игра из каталога с ценами акции (если на пак действует скидка вслед за FazerCards)
 function shopFind(fn) {
   const g = SHOP.find(fn), pm = promoNow();
@@ -79,6 +79,7 @@ async function showGames(env, chat, msgId) {
 
 async function showPacks(env, chat, msgId, gid, page) {
   const g = shopFind(x => x.id === gid); if (!g) return showGames(env, chat, msgId);
+  if (await isGameOff(env, gid)) return showPhoto(env, chat, msgId, gid + '.png', `<b>${esc(g.name)}</b>\n⏳ ${GAME_OFF_TEXT}`, kb([[btn('« Игры', 'games')]]));
   const from = page * PAGE, list = g.packs.slice(from, from + PAGE);
   const rows = list.map((p, i) => [btn(`${p.was ? '🔥 ' : ''}${p.first ? '⚠️ ' : ''}${p.l} · ${money(p.p)} сом`, `p:${gid}:${from + i}`)]);
   const nav = []; if (page > 0) nav.push(btn('‹ Назад', `pg:${gid}:${page - 1}`)); if (from + PAGE < g.packs.length) nav.push(btn('Ещё ›', `pg:${gid}:${page + 1}`));

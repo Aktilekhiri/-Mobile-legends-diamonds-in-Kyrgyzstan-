@@ -199,7 +199,7 @@ export default {
       // ИИ-чат: приём заказа в диалоге (история приходит с клиента, цены и оплата считаются на сервере)
       if (path === '/api/chat/status' && m === 'GET') return json(req, { enabled: aiReady(env), ai: aiReady(env), pay: finikReady(env) ? 'finik' : '' }, 200, { 'Cache-Control': 'public, max-age=60' });
       if (path === '/api/availability' && m === 'GET') return json(req, { off: await offKeys(env), promo: Object.fromEntries(Object.entries(await getPromo(env)).map(([k, v]) => [k, v[0]])) }, 200, { 'Cache-Control': 'public, max-age=60' });
-      if (path === '/api/chat/catalog' && m === 'GET') { const off = new Set(await offKeys(env)); return json(req, { shop: SHOP.map(g => ({ ...g, packs: g.packs.filter(p => !off.has(g.id + ':' + p.k)) })) }, 200, { 'Cache-Control': 'public, max-age=60' }); }
+      if (path === '/api/chat/catalog' && m === 'GET') { const off = new Set(await offKeys(env)); return json(req, { shop: SHOP.map(g => ({ ...g, packs: g.packs.filter(p => !off.has(g.id + ':' + p.k)) })).filter(g => g.packs.length && !off.has(g.id + ':*')) }, 200, { 'Cache-Control': 'public, max-age=60' }); }
       if (path === '/api/chat' && m === 'POST') {
         const b = await req.json().catch(() => ({}));
         const ip = req.headers.get('CF-Connecting-IP') || '';

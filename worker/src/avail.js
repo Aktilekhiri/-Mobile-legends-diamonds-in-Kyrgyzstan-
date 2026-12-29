@@ -40,7 +40,10 @@ export function promoNow() { return Date.now() < SUP_SALE_UNTIL && promoCache ? 
 
 export async function getOffMap(env) { try { return await getJson(env, 'avail_off'); } catch (e) { return {}; } }
 export async function offKeys(env) { return [...OFF_PKGS, ...Object.keys(await getOffMap(env))]; }
-export async function isPkgOff(env, key) { return (await offKeys(env)).includes(key); }
+export async function isPkgOff(env, key) { const off = await offKeys(env); return off.includes(key) || off.includes(key.split(':')[0] + ':*'); }
+// Вся игра выключена вручную: ключ «игра:*» в meta avail_off (автопроверка его не трогает, снимать тоже вручную)
+export const GAME_OFF_TEXT = 'Временно недоступно: сбой у поставщика. Попробуйте через несколько часов.';
+export async function isGameOff(env, id) { return (await offKeys(env)).includes(id + ':*'); }
 
 // Отключить пак сразу (например, FazerCards ответил «No matching offer» при заказе)
 export async function markPkgOff(env, key, reason) {
@@ -48,7 +51,7 @@ export async function markPkgOff(env, key, reason) {
   if (off[key]) return false;
   off[key] = { since: Date.now(), reason: String(reason || '').slice(0, 120) };
   await setMeta(env, 'avail_off', JSON.stringify(off));
-  await notify(env, `⛔ Пак ${key} отключён на сайте: ${reason}. Вернуть: админка → Заказы → «Наличие паков».`);
+  await notify(env, `⛔ Пак ${key} отключён на сайте: ${reason}. Вернуть: напишите Клоду.`);
   return true;
 }
 

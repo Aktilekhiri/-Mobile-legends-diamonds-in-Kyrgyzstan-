@@ -149,7 +149,7 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
   if (drift.length) await notifyDrift(env, drift);
   if (report.glitch.length && !force) {
     const last = Number(await getMeta(env, 'avail_glitch_at')) || 0;
-    if (now - last > 6 * 3600 * 1000) { await setMeta(env, 'avail_glitch_at', now); await notify(env, '⚠️ Проверка каталога: сразу много паков пропало (' + report.glitch.join(', ') + '). Похоже на сбой чтения, ничего не отключал.'); }
+    if (now - last > 6 * 3600 * 1000) { await setMeta(env, 'avail_glitch_at', now); await notify(env, '⚠️ Проверка каталога: сразу много паков пропало (' + report.glitch.join(', ') + '). Либо сбой чтения, либо поставщик заменил пакеты на новые. Ничего не отключал, перешлите это Клоду.'); }
   }
   if (report.failed.length && report.checked === 0 && !force) {
     const last = Number(await getMeta(env, 'avail_fail_at')) || 0;

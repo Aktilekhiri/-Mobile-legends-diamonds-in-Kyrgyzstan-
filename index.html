@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head><script>if(top!==self){try{void top.location.href}catch(e){document.documentElement.style.display='none';try{top.location=self.location}catch(e2){}}}</script>
-<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=7';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
+<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=8';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
 <script>/* секрет заказа прячем из адреса до загрузки аналитики */try{var dkU=new URL(location.href),dkC=dkU.searchParams.get('order')||dkU.searchParams.get('paid'),dkS2=dkU.searchParams.get('s');if(dkC&&dkS2){if(!localStorage.getItem('dk_sec_'+dkC))localStorage.setItem('dk_sec_'+dkC,dkS2);window.dkSec=localStorage.getItem('dk_sec_'+dkC)||dkS2;dkU.searchParams.delete('s');history.replaceState(history.state,'',dkU)}}catch(e){}</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-8VHWSKPLBM"></script>
@@ -1776,7 +1776,7 @@
 <!-- ORDER STATUS -->
 <!-- ORDERS HISTORY -->
 <div class="page" id="page-order"><div class="op-wrap"><button type="button" class="op-back" onclick="showPage('orders')">← Мои заказы</button><div id="opBox"><div class="orders-empty">Загружаем заказ…</div></div></div></div>
-<div class="page" id="page-orders"><div class="page-header"><h1>📋 История заказов</h1></div><div style="max-width:800px; margin:32px auto; padding:0 5%"><div class="code-check"><label for="statusCode">🔎 Проверить заказ по коду</label><div class="cc-row"><input type="text" class="input-field" id="statusCode" placeholder="DK-1042" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9-]/g,'')" onkeydown="if(event.key==='Enter')checkOrderStatus()"><button type="button" class="btn-primary" id="statusBtn" onclick="checkOrderStatus()">Проверить</button></div><div id="statusResult" aria-live="polite"></div></div><div id="ordersList"></div><p id="noOrdersMsg" style="text-align:center; color:var(--muted)">Нет заказов. Пополните алмазы!</p></div></div>
+<div class="page" id="page-orders"><div class="page-header"><h1>📋 История заказов</h1></div><div style="max-width:800px; margin:32px auto; padding:0 5%"><div class="code-check"><label for="statusCode">🔎 Проверить заказ по коду</label><div class="cc-row"><input type="text" class="input-field" id="statusCode" placeholder="DK-0000" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9-]/g,'')" onkeydown="if(event.key==='Enter')checkOrderStatus()"><button type="button" class="btn-primary" id="statusBtn" onclick="checkOrderStatus()">Проверить</button></div><div id="statusResult" aria-live="polite"></div></div><div id="ordersList"></div><p id="noOrdersMsg" style="text-align:center; color:var(--muted)">Нет заказов. Пополните алмазы!</p></div></div>
 
 
 
@@ -3775,7 +3775,7 @@ async function loadLiveReviews() {
 async function checkOrderStatus() {
   const inp = document.getElementById('statusCode'), box = document.getElementById('statusResult'), btn = document.getElementById('statusBtn');
   const code = (() => { let c = (inp.value || '').trim().toUpperCase().replace(/[\s№#]/g, ''); if (/^\d{3,7}$/.test(c)) c = 'DK-' + c; else if (/^DK\d{3,7}$/.test(c)) c = 'DK-' + c.slice(2); return c; })();
-  if (!/^DK(?:-\d{3,7}|[A-Z0-9]{8})$/.test(code)) { box.innerHTML = '<div class="orders-empty">Номер заказа выглядит так: DK-1042.</div>'; return; }
+  if (!/^DK(?:-\d{3,7}|[A-Z0-9]{8})$/.test(code)) { box.innerHTML = '<div class="orders-empty">Номер заказа выглядит так: DK-0000.</div>'; return; }
   btn.disabled = true; box.innerHTML = '<div class="orders-empty">Проверяем…</div>';
   let sec = ''; try { sec = localStorage.getItem('dk_sec_' + code) || ''; } catch (e) {}
   try {
@@ -4243,7 +4243,7 @@ g.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.ta
 function updNightNote() { try { const on = bishkekHour() < 8; document.querySelectorAll('.night-note').forEach(e => e.classList.toggle('on', on)); } catch (e) {} }
 updNightNote(); setInterval(updNightNote, 60000);
 </script>
-<script src="/chat.js?v=8" defer></script>
+<script src="/chat.js?v=9" defer></script>
 <script>
 // ===== Баннер-карусель на главной =====
 (function () {

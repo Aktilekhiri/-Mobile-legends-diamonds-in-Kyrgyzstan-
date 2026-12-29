@@ -172,7 +172,7 @@
         S = { step: 'menu' }; chips([{ t: 'Новый заказ', f: function () { say('Что нужно пополнить?'); menu(); } }]);
       }).catch(function () { say('Нет связи с сервером. Попробуйте ещё раз.'); S.step = 'confirm'; chips([{ t: 'Повторить', f: function () { place(how); } }]); });
   }
-  function askStatus() { S = { step: 'status' }; say('Напишите код заказа (например DK-1042):'); }
+  function askStatus() { S = { step: 'status' }; say('Напишите код заказа (например DK-0000):'); }
   function onStatus(t) {
     var id = t.toUpperCase().replace(/[^A-Z0-9]/g, ''), nm = id.match(/^(?:DK)?(\d{3,7})$/); if (nm) id = 'DK-' + nm[1];
     if (id.length < 5) return say('Не похоже на код заказа. Он начинается с DK. Напишите ещё раз.');

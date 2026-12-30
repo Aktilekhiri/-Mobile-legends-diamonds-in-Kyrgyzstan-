@@ -72,7 +72,8 @@ function plan(env) {
 
 // force=true — проверить все категории (кнопка в админке). Возвращает отчёт.
 export async function syncAvailability(env, { force = false, now = Date.now() } = {}) {
-  if (!force && new Date(now).getUTCMinutes() % 15 !== 0) return null;
+  // avail_fast в meta (время в мс): до этого момента проверяем каждую минуту, весь каталог проходит примерно за 10 минут
+  if (!force && new Date(now).getUTCMinutes() % 15 !== 0 && !((Number(await getMeta(env, 'avail_fast')) || 0) > now)) return null;
   const report = { checked: 0, failed: [], off: [], back: [], glitch: [], drift: [] };
   const byCat = plan(env);
   const all = [...byCat.values()];
@@ -129,19 +130,27 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
         if (on) { if (!promo[p.ck] || promo[p.ck][0] !== np) promoMsgs.push(`🔥 ${p.key}: ${p.kgs} → ${np} сом (−${Math.round((1 - np / p.kgs) * 100)}%)`); promo[p.ck] = [np, live]; }
         else if (promo[p.ck]) { delete promo[p.ck]; promoMsgs.push(`↩️ ${p.key}: скидка снята, FazerCards вернул цену ($${live}), снова ${p.kgs} сом`); }
       }
-      if (Math.abs(r - 1) <= COST_DRIFT) { if (warned[p.ck]) delete warned[p.ck]; continue; }
+      delete warned[p.ck];
+      if (Math.abs(r - 1) <= COST_DRIFT) continue;
       const d = { key: p.key, ck: p.ck, was: p.cost, live, kgs: p.kgs };
       report.drift.push(d);
-      if (!force && (!warned[p.ck] || Math.abs(warned[p.ck] / live - 1) > 0.01)) { warned[p.ck] = live; drift.push(d); } // одно сообщение на каждое изменение цены
+      if (!force) drift.push(d);   // записываем всегда: после записи разница исчезает, повторного сообщения не будет
     }
   }
   for (const k of Object.keys(forced)) if (now - forced[k] > FORCE_MS) delete forced[k];
   await setMeta(env, 'avail_off', JSON.stringify(off)); await setMeta(env, 'avail_miss', JSON.stringify(miss)); await setMeta(env, 'avail_forced', JSON.stringify(forced));
   if (drift.length) {   // себестоимость обновляем сами: пишем в D1 (meta costs_db), секреты вручную больше не нужны
     try { const ch = {}; for (const d of drift) ch[d.ck] = d.live; await saveCosts(env, ch); }
-    catch (e) { for (const d of drift) delete warned[d.ck]; drift.length = 0; await notify(env, '⚠️ Не удалось записать новую себестоимость в базу: ' + String(e.message || e).slice(0, 300) + '. Повторю при следующей проверке.'); }
+    catch (e) { drift.length = 0; await notify(env, '⚠️ Не удалось записать новую себестоимость в базу: ' + String(e.message || e).slice(0, 300) + '. Повторю при следующей проверке.'); }
   }
   await setMeta(env, 'cost_warn', JSON.stringify(warned));
+  // список пакетов в продаже с прибылью меньше 5% (для Клода): [ключ, цена, закупка $, прибыль, цена по формуле]
+  const fresh = new Map(drift.map(d => [d.ck, d.live])), low = [];
+  for (const c of all) for (const p of c.packs) {
+    const cost = fresh.get(p.ck) || p.cost, profit = Math.round(p.kgs * 0.98 - cost * USD_KGS);
+    if (cost > 0 && p.kgs > 0 && !off[p.key] && !off[c.key + ':*'] && profit < p.kgs * 0.05) low.push([p.key, p.kgs, cost, profit, price5(cost)]);
+  }
+  await setMeta(env, 'price_low', JSON.stringify(low));
   if (jumps.length) await notify(env, ('Цена поставщика отличается от нашей больше чем в 2 раза. Сам не меняю, скажите Клоду проверить:\n' + jumps.join('\n')).slice(0, 3500));
   if (sale) { await setMeta(env, 'promo', JSON.stringify(promo)); await setMeta(env, 'promo_base', JSON.stringify(base)); promoCache = promo; promoAt = Date.now(); }
   if (promoMsgs.length && !force) await notify(env, ('Акция вслед за FazerCards (до 7 декабря):\n' + promoMsgs.join('\n')).slice(0, 3500));

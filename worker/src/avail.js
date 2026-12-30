@@ -7,7 +7,6 @@ import { fzCategoryOf, fzTypeOf, fzListOffers } from './fazercards.js';
 import { notify } from './notify.js';
 
 const MISS_TO_OFF = 2;               // сколько проверок подряд пак должен отсутствовать
-const GLITCH_SHARE = 0.4;            // если пропало больше 40% категории сразу, считаем сбоем и ничего не отключаем
 const FORCE_MS = 24 * 3600 * 1000;
 const PRIORITY = ['global', 'russia', 'freefire', 'roblox', 'tgstars'];
 const COST_DRIFT = 0.03;             // цена у FazerCards отличается от себестоимости в секрете больше чем на 3% — сообщаем
@@ -100,7 +99,7 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
     if (res.tplIdx !== known) { tpls[c.type] = res.tplIdx; await setMeta(env, 'avail_tpl2', JSON.stringify(tpls)); }
     report.checked++;
     const absent = c.packs.filter(p => !p.offers.every(o => res.ids.has(o)));
-    if (c.packs.length >= 5 && absent.length / c.packs.length > GLITCH_SHARE) { report.glitch.push(c.category + ' (' + absent.length + '/' + c.packs.length + ')'); continue; }
+    if (c.packs.length >= 5 && absent.length === c.packs.length) {   // пропали все: сбой чтения или поставщик сменил пакеты. Если пропала часть, работаем как обычно (отключаем после нескольких проверок подряд) report.glitch.push(c.category + ' (' + absent.length + '/' + c.packs.length + ')'); continue; }
     const absentKeys = new Set(absent.map(p => p.key));
     for (const p of c.packs) {
       if (absentKeys.has(p.key)) {

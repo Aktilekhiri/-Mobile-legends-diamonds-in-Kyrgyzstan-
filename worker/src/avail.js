@@ -99,7 +99,8 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
     if (res.tplIdx !== known) { tpls[c.type] = res.tplIdx; await setMeta(env, 'avail_tpl2', JSON.stringify(tpls)); }
     report.checked++;
     const absent = c.packs.filter(p => !p.offers.every(o => res.ids.has(o)));
-    if (c.packs.length >= 5 && absent.length === c.packs.length) {   // пропали все: сбой чтения или поставщик сменил пакеты. Если пропала часть, работаем как обычно (отключаем после нескольких проверок подряд) report.glitch.push(c.category + ' (' + absent.length + '/' + c.packs.length + ')'); continue; }
+    // пропали все: сбой чтения или поставщик сменил пакеты. Если пропала часть, работаем как обычно (отключаем после нескольких проверок подряд)
+    if (c.packs.length >= 5 && absent.length === c.packs.length) { report.glitch.push(c.category + ' (' + absent.length + '/' + c.packs.length + ')'); continue; }
     const absentKeys = new Set(absent.map(p => p.key));
     for (const p of c.packs) {
       if (absentKeys.has(p.key)) {

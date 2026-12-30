@@ -1649,5 +1649,9 @@ export default {
 "Лишняя оплата · заказ": "Extra payment · order",
 "сом по заказу": "KGS for order",
 "пришла, когда он уже был закрыт. Деньги на вашем балансе:": "arrived after the order was closed. The money is on your balance:",
-"Free Fire (Индонезия)": "Free Fire (Indonesia)"
+"Free Fire (Индонезия)": "Free Fire (Indonesia)",
+"Цены поменялись. Заказ отменён, деньги вернулись на ваш баланс. Откройте пакет заново и закажите по новой цене.": "Prices have changed. The order was cancelled and the money returned to your balance. Open the package again and order at the new price.",
+"отменён: цены поменялись": "was cancelled: prices have changed",
+"сом вернулись на баланс. Новая цена уже на сайте и в боте, можно заказать заново.": "KGS returned to your balance. The new price is already on the site and in the bot, you can order again.",
+"Цены поменялись, пока шла оплата. Можно заказать заново по новой цене.": "Prices changed while you were paying. You can order again at the new price."
 };

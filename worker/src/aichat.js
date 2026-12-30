@@ -5,7 +5,7 @@
 // Необязательно: AI_MODEL (по умолчанию claude-haiku-5-5), AI_PER_HOUR (сообщений с одного IP в час, 40), AI_PER_DAY (всего в сутки, 800).
 import { SHOP } from './shop_data.js';
 import { createOrder } from './orders.js';
-import { isGameOff, GAME_OFF_TEXT } from './avail.js';
+import { isGameOff, GAME_OFF_TEXT, getAuto, withAuto } from './avail.js';
 import { startFinikOrder, finikReady } from './finik.js';
 import { notify } from './notify.js';
 import { ipNet } from './blocklist.js';
@@ -22,7 +22,7 @@ const useWorkers = env => !!env.AI && provider(env) === 'workers';
 const fastReady = env => finikReady(env);
 const money = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
-const gameById = id => SHOP.find(g => g.id === String(id || ''));
+const gameById = id => withAuto(SHOP.find(g => g.id === String(id || '')));
 function needs(g) {
   if (g.none) return 'ничего вводить не нужно, после оплаты придёт код';
   if (g.user) return 'Telegram @username получателя (без пароля)';
@@ -96,6 +96,7 @@ function qaPrompt() {
 
 async function runTool(env, name, a, ctx) {
   try {
+    await getAuto(env);
     if (name === 'list_packages') {
       const g = gameById(a.game_id); if (!g) return { error: 'Нет такой игры. Допустимые id: ' + SHOP.map(x => x.id).join(', ') };
       if (await isGameOff(env, g.id)) return { error: g.name + ': ' + GAME_OFF_TEXT };

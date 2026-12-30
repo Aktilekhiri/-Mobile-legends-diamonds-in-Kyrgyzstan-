@@ -104,8 +104,9 @@ export async function refundOrderToWallet(env, o) {
   if (!r.ok) return false;
   if (!r.dup) {
     const who = await ownerLabel(env, owner);
-    await notify(env, `↩️ Заказ ${o.id} не выполнен. ${amount} сом зачислено на баланс клиента (${who}). Баланс: ${r.balance} сом.`);
-    await tellOwner(env, owner, `↩️ <b>Заказ ${esc(o.id)} не удалось выполнить</b>\n${amount} сом возвращены на ваш баланс (сейчас ${r.balance} сом). Можно заказать заново: нажмите «💰 Баланс» или выберите игру.`);
+    const pc = /\[price\]/.test(o.fail_reason || '');   // отменён, потому что закупка подорожала
+    await notify(env, `↩️ Заказ ${o.id} ${pc ? 'отменён, иначе был бы убыток:' + o.fail_reason.split('[price]')[1] : 'не выполнен'}. ${amount} сом зачислено на баланс клиента (${who}). Баланс: ${r.balance} сом.`);
+    if (!pc) await tellOwner(env, owner, `↩️ <b>Заказ ${esc(o.id)} не удалось выполнить</b>\n${amount} сом возвращены на ваш баланс (сейчас ${r.balance} сом). Можно заказать заново: нажмите «💰 Баланс» или выберите игру.`);
   }
   return true;
 }

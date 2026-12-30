@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head><script>if(top!==self){try{void top.location.href}catch(e){document.documentElement.style.display='none';try{top.location=self.location}catch(e2){}}}</script>
-<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=8';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
+<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=9';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
 <script>/* секрет заказа прячем из адреса до загрузки аналитики */try{var dkU=new URL(location.href),dkC=dkU.searchParams.get('order')||dkU.searchParams.get('paid'),dkS2=dkU.searchParams.get('s');if(dkC&&dkS2){if(!localStorage.getItem('dk_sec_'+dkC))localStorage.setItem('dk_sec_'+dkC,dkS2);window.dkSec=localStorage.getItem('dk_sec_'+dkC)||dkS2;dkU.searchParams.delete('s');history.replaceState(history.state,'',dkU)}}catch(e){}</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-8VHWSKPLBM"></script>
@@ -2037,14 +2037,14 @@ function gameOff(id) { return OFF_DYN.has(id + ':*'); }   // вся игра в�
 // Скидка дня отключена 14.12.2026: за 2 выходных заказов −25%, маржа −40% (правила пустые, код оставлен для возможного возврата)
 const SALE = { pct: 5, rules: {} };
 function isWeekendSale() { const d = new Date(Date.now() + 6 * 3600 * 1000).getUTCDay(); return d === 0 || d === 4 || d === 6; }
-// PROMO: скидки акции вслед за FazerCards ({ 'region|пак': цена }), приходят с /api/availability; важнее скидки дня (не суммируются)
+// PROMO: цены, поднятые автоматически из-за подорожавшей закупки ({ 'region|пак': цена }), приходят с /api/availability
 let PROMO = {};
 function applySale(list, regionKey) {
   const rule = SALE.rules[regionKey], day = !!rule && isWeekendSale();
   return list.map(p => {
     if (p.out) return p;
     const sp = PROMO[regionKey + '|' + packKey(p)];
-    if (sp > 0 && sp < p.price) return { ...p, oldPrice: p.price, price: sp, sale: Math.round((1 - sp / p.price) * 100) };
+    if (sp > p.price) return { ...p, price: sp };
     return day && rule(p) ? { ...p, oldPrice: p.price, price: Math.round(p.price * (100 - SALE.pct) / 100), sale: SALE.pct } : p;
   });
 }
@@ -2469,7 +2469,7 @@ function renderGamePromo() {
   if (pr && Date.now() < pr.until) { el.innerHTML = pr.html; el.hidden = false; } else { el.hidden = true; el.innerHTML = ''; }
 }
 // Telegram Stars: своё количество (50–10 000), цена = ceil5(кол-во × 1,705): те же цифры проверяет воркер
-const starsPriceOf = q => Math.ceil(q * 1.81 / 5) * 5;
+const starsPriceOf = q => Math.ceil(q * Math.max(1.81, (PROMO['tgstars|50'] || 0) / 50) / 5) * 5;
 function starsQtyVal() { const q = Number(document.getElementById('starsQty').value); return Number.isInteger(q) && q >= 50 && q <= 10000 ? q : 0; }
 function starsCustomInput() {
   const el = document.getElementById('starsQty'), q = starsQtyVal();
@@ -3260,6 +3260,7 @@ function opRender(o) {
     ${!o.mine ? '<p class="op-hint">Подробности видны на том устройстве, где оформлен заказ.</p>' : ''}
     <div class="suc-delivery" id="opDelivery" hidden></div>
     ${o.wrong_region ? `<div class="wait-card sent">${esc(wrongRegionText(o.wrong_region))}</div>` : ''}
+    ${o.price_changed ? '<div class="wait-card sent">Цены поменялись, пока шла оплата, поэтому заказ отменён. Обновите страницу и закажите по новой цене.</div>' : ''}
     ${waitCard(o, _opSec)}
     <div class="rv-slot" id="opReview"></div>
     <div class="op-acts"><button type="button" class="op-btn" onclick="opCopy(this)">🔗 Копировать ссылку</button><a class="op-btn" href="https://t.me/DiamondKgSupport" target="_blank" rel="noopener">💬 Поддержка</a></div>
@@ -4243,7 +4244,7 @@ g.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.ta
 function updNightNote() { try { const on = bishkekHour() < 8; document.querySelectorAll('.night-note').forEach(e => e.classList.toggle('on', on)); } catch (e) {} }
 updNightNote(); setInterval(updNightNote, 60000);
 </script>
-<script src="/chat.js?v=9" defer></script>
+<script src="/chat.js?v=10" defer></script>
 <script>
 // ===== Баннер-карусель на главной =====
 (function () {

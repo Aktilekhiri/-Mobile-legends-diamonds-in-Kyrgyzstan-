@@ -1,7 +1,7 @@
 // Автопроверка наличия паков у FazerCards. Раз в 15 минут (из cron) сверяем каталог поставщика с нашим.
 // Пак, которого нет у поставщика два раза подряд, скрывается на сайте и перестаёт приниматься в заказ; вернулся — включается сам.
 // Состояние хранится в таблице meta: avail_off (отключённые), avail_miss (счётчики пропаж), avail_forced (ручное «вернуть», 24 ч), avail_tpl (рабочий путь API), avail_cur (курсор).
-import { CATALOGS, OFF_PKGS, USD_KGS, saveCosts } from './catalog.js';
+import { CATALOGS, OFF_PKGS, USD_KGS, saveCosts, catEntry } from './catalog.js';
 import { SHOP } from './shop_data.js';
 import { fzCategoryOf, fzTypeOf, fzListOffers } from './fazercards.js';
 import { notify } from './notify.js';
@@ -11,11 +11,22 @@ const FORCE_MS = 24 * 3600 * 1000;
 const PRIORITY = ['global', 'russia', 'freefire', 'roblox', 'tgstars'];
 const COST_DRIFT = 0.03;             // цена у FazerCards отличается от себестоимости в секрете больше чем на 3% — сообщаем
 const PER_RUN = 8;
-// Временная акция «вслед за поставщиком» до 7 декабря 00:00 (Бишкек): если FazerCards снизил цену пака больше чем на 3%
-// (от себестоимости на момент начала акции, meta promo_base), на сайте и в боте цена ниже на тот же процент (не ниже формулы).
-// Поставщик вернул цену — скидка снимается сама. После SUP_SALE_UNTIL акции нет. Состояние: meta promo { 'region|пак': [цена, себестоимость $] }.
-export const SUP_SALE_UNTIL = Date.UTC(2026, 11, 6, 18);
-const price5 = c => Math.ceil(Math.max(c * USD_KGS * 1.15, (c * USD_KGS + 15) / 0.98) / 5) * 5;                   // остальные категории проверяем по кругу, чтобы не упереться в лимит запросов Workers
+// Автоцена (с 31.12.2026): обычная цена пакета лежит в index.html. Если закупка выросла и прибыль стала меньше 5%, цена сама
+// поднимается до формулы price5. Закупка упала: ждём 3 дня и возвращаем обычную (ниже обычной сами не опускаемся, скидки решает владелец).
+// Состояние: meta auto_price { 'регион|пак': [цена, закупка $, с какого времени закупка дешёвая (0 = ещё дорогая)] }.
+const MIN_MARGIN = 0.05, HOLD_MS = 3 * 86400000;
+const price5 = c => Math.ceil(Math.max(c * USD_KGS * 1.15, (c * USD_KGS + 15) / 0.98) / 5) * 5;
+const profitOf = (kgs, usd) => kgs * 0.98 - usd * USD_KGS;   // минус комиссия Finik 2%
+export function nextAuto(cur, kgs, live, now) {
+  if (cur && cur[0] <= kgs) cur = null;                       // обычную цену подняли в index.html: надбавка больше не нужна
+  const need = p => profitOf(p, live) < p * MIN_MARGIN ? Math.max(price5(live), kgs) : p;
+  const want = need(kgs), have = cur ? cur[0] : kgs;
+  if (want > have) return profitOf(have, live) < have * MIN_MARGIN ? [want, live, 0] : cur;   // дороже: сразу
+  if (!cur || want === have) return cur ? [have, live, 0] : null;
+  const since = cur[2] || now;                                // дешевле: только если держится 3 дня
+  if (now - since < HOLD_MS) return [have, live, since];
+  return want > kgs ? [want, live, 0] : null;
+}
 let ready = false;
 
 async function getMeta(env, k) {
@@ -28,14 +39,65 @@ async function setMeta(env, k, v) {
 }
 async function getJson(env, k) { try { const v = JSON.parse((await getMeta(env, k)) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } }
 
-let promoCache = null, promoAt = 0;
-// активные скидки акции (кэш 60 с); после окончания акции пусто
-export async function getPromo(env) {
-  if (Date.now() >= SUP_SALE_UNTIL) return {};
-  if (!promoCache || Date.now() - promoAt > 60000) { promoCache = await getJson(env, 'promo'); promoAt = Date.now(); }
-  return promoCache;
+let autoCache = null, autoAt = 0;
+// поднятые цены (кэш 60 с)
+export async function getAuto(env) {
+  if (!autoCache || Date.now() - autoAt > 60000) { autoCache = await getJson(env, 'auto_price'); autoAt = Date.now(); }
+  return autoCache;
 }
-export function promoNow() { return Date.now() < SUP_SALE_UNTIL && promoCache ? promoCache : {}; }
+async function saveAuto(env, m) { await setMeta(env, 'auto_price', JSON.stringify(m)); autoCache = m; autoAt = Date.now(); }
+// игра из каталога с действующими ценами (перед вызовом нужен getAuto)
+export function withAuto(g) {
+  if (!g || !autoCache) return g;
+  return { ...g, packs: g.packs.map(p => { const e = autoCache[g.id + '|' + p.k]; return e && e[0] > p.p ? { ...p, p: e[0] } : p; }) };
+}
+// журнал дня для вечернего отчёта: p = закупка [утром, сейчас], s = пакеты, которые пропали или вернулись
+async function dayLog(env, drift, states) {
+  if (!drift.length && !states.length) return;
+  const d = await getJson(env, 'price_day'); d.p = d.p || {}; d.s = d.s || {};
+  for (const x of drift) d.p[x.ck] = [d.p[x.ck] ? d.p[x.ck][0] : x.was, x.live, x.kgs];
+  for (const [k, v] of states) d.s[k] = v;
+  await setMeta(env, 'price_day', JSON.stringify(d));
+}
+export async function takeDayLog(env) {
+  const d = await getJson(env, 'price_day'), auto = await getAuto(env);
+  await setMeta(env, 'price_day', '{}');
+  const rows = Object.entries(d.p || {}).filter(([, v]) => Math.abs(v[1] / v[0] - 1) > COST_DRIFT).map(([k, v]) => {
+    const kgs = Math.max(v[2], auto[k] ? auto[k][0] : 0), pct = Math.round((v[1] / v[0] - 1) * 100);
+    return [Math.abs(pct) + (kgs > v[2] ? 1e6 : 0), `${kgs > v[2] ? '⬆️ ' : ''}${k.replace('|', ': ')}: закупка $${v[0]} → $${v[1]} (${pct > 0 ? '+' : ''}${pct}%), цена ${kgs > v[2] ? v[2] + ' → ' + kgs : kgs} сом, прибыль ${Math.round(profitOf(kgs, v[1]))}`];
+  }).sort((a, b) => b[0] - a[0]).map(r => r[1]);
+  const st = Object.entries(d.s || {}), names = v => st.filter(x => x[1] === v).map(x => x[0]);
+  const cut = (a, n) => a.slice(0, n).join('\n') + (a.length > n ? `\n… и ещё ${a.length - n}` : '');
+  const out = [];
+  if (rows.length) out.push('💲 Цены поставщика за день (⬆️ = цена на сайте поднята сама):\n' + cut(rows, 20));
+  if (names('off').length) out.push('⛔ Пропали у поставщика, на сайте скрыты:\n' + cut(names('off'), 15));
+  if (names('on').length) out.push('✅ Снова в продаже:\n' + cut(names('on'), 15));
+  return out.join('\n\n');
+}
+// Последняя проверка перед закупкой: сколько заказ стоит у поставщика прямо сейчас. Не удалось узнать: берём записанную себестоимость.
+export async function lossNow(env, o) {
+  const offers = String(o.offer_id || '').split('|').filter(Boolean), stars = o.region === 'tgstars';
+  const e = catEntry(o.region, o.pkg), known = e && e.cost > 0 && e.offer ? e.cost * offers.length / String(e.offer).split('|').length : Number(o.cost_usd) || 0;
+  let live = 0;
+  try {
+    const type = fzTypeOf(o.region), idx = (await getJson(env, 'avail_tpl2'))[type];
+    if (Number.isInteger(idx)) {
+      const { prices } = await Promise.race([fzListOffers(env, type, fzCategoryOf(o.region), idx), new Promise((_, no) => setTimeout(() => no(new Error('долго')), 7000))]);
+      const base = stars && prices.get(String(CATALOGS.tgstars['50'].offer));
+      const list = offers.map(x => prices.get(x) || (base ? base / 50 * Number(x) : 0));
+      if (list.length && list.every(x => x > 0)) live = Math.round(list.reduce((a, b) => a + b, 0) * 10000) / 10000;
+    }
+  } catch (err) { /* поставщик не ответил: решаем по записанной цене */ }
+  const cost = live || known;
+  if (!(cost > 0) || profitOf(o.price_kgs, cost) >= 0) return 0;
+  // заодно сразу поднимаем цену, чтобы следующий клиент видел новую
+  try {
+    const p = ((SHOP.find(g => g.id === o.region) || { packs: [] }).packs.find(x => x.k === o.pkg));
+    const qty = e && e.offer ? offers.length / String(e.offer).split('|').length : 1;
+    if (p && live) { const m = { ...(await getJson(env, 'auto_price')) }, ck = o.region + '|' + o.pkg, n = nextAuto(m[ck], p.p, live / qty, Date.now()); if (n) { m[ck] = n; await saveAuto(env, m); } }
+  } catch (err) { /* поднимет автопроверка */ }
+  return cost;
+}
 
 export async function getOffMap(env) { try { return await getJson(env, 'avail_off'); } catch (e) { return {}; } }
 export async function offKeys(env) { return [...OFF_PKGS, ...Object.keys(await getOffMap(env))]; }
@@ -88,9 +150,9 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
   const tpls = await getJson(env, 'avail_tpl2'); // рабочий путь отдельно для topups и giftcards
   const dead = new Set(); // тип, для которого поиск пути в этом запуске уже не удался: не повторяем (лимит запросов Workers)
   const off = await getJson(env, 'avail_off'), miss = await getJson(env, 'avail_miss'), forced = await getJson(env, 'avail_forced');
-  const msgs = [];
+  const states = [];
   const warned = await getJson(env, 'cost_warn'), drift = [], jumps = [];
-  const sale = now < SUP_SALE_UNTIL, promo = sale ? await getJson(env, 'promo') : {}, base = sale ? await getJson(env, 'promo_base') : {}, promoMsgs = [];
+  const auto = { ...(await getJson(env, 'auto_price')) };
   for (const c of pick) {
     let res;
     const known = Number.isInteger(tpls[c.type]) ? tpls[c.type] : -1;
@@ -107,11 +169,11 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
         miss[p.key] = (miss[p.key] || 0) + 1;
         if (miss[p.key] >= MISS_TO_OFF && !off[p.key] && !(forced[p.key] && now - forced[p.key] < FORCE_MS)) {
           off[p.key] = { since: now, reason: 'нет у FazerCards' }; report.off.push(p.key);
-          msgs.push(`⛔ ${p.key}: пака больше нет у FazerCards, на сайте отключён.`);
+          states.push([p.key, 'off']);
         }
       } else {
         if (miss[p.key]) delete miss[p.key];
-        if (off[p.key] && off[p.key].reason === 'нет у FazerCards') { delete off[p.key]; report.back.push(p.key); msgs.push(`✅ ${p.key}: пак снова есть у FazerCards, на сайте включён.`); }
+        if (off[p.key] && off[p.key].reason === 'нет у FazerCards') { delete off[p.key]; report.back.push(p.key); states.push([p.key, 'on']); }
       }
     }
     // сверка себестоимости: цена у FazerCards против секрета CATALOG_COSTS*
@@ -119,16 +181,10 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
       if (!(p.cost > 0) || !res.prices || absentKeys.has(p.key) || !p.offers.every(o => res.prices.has(o))) continue;
       const live = Math.round(p.offers.reduce((a, o) => a + res.prices.get(o), 0) * 10000) / 10000;
       const r = live / p.cost;
+      if (p.kgs > 0 && r >= 0.5) { const n = nextAuto(auto[p.ck], p.kgs, live, now); if (n) auto[p.ck] = n; else delete auto[p.ck]; }
       if (r < 0.5 || r > 2) {   // неправдоподобно: себестоимость сами не меняем, но и не молчим
-        if (!force && warned['x|' + p.ck] !== live) { warned['x|' + p.ck] = live; jumps.push(`⚠️ ${p.key}: у FazerCards $${live}, у нас записано $${p.cost}${p.kgs > 0 && live > p.cost ? ` (на сайте ${p.kgs} сом, возможен убыток)` : ''}`); }
+        if (!force && warned['x|' + p.ck] !== live) { warned['x|' + p.ck] = live; jumps.push(`⚠️ ${p.key}: у FazerCards $${live}, у нас записано $${p.cost}${auto[p.ck] ? `, цену на сайте поднял до ${auto[p.ck][0]} сом` : ''}`); }
         continue;
-      }
-      if (sale && p.kgs > 0) {   // акция: скидка, если поставщик подешевел от себестоимости на начало акции
-        if (base[p.ck] == null) base[p.ck] = p.cost;
-        // скидка на тот же процент, на который подешевел поставщик (кратно 5 вниз), но не ниже формулы
-        const np = Math.max(price5(live), Math.floor(p.kgs * live / base[p.ck] / 5) * 5), on = live < base[p.ck] * (1 - COST_DRIFT) && np < p.kgs;
-        if (on) { if (!promo[p.ck] || promo[p.ck][0] !== np) promoMsgs.push(`🔥 ${p.key}: ${p.kgs} → ${np} сом (−${Math.round((1 - np / p.kgs) * 100)}%)`); promo[p.ck] = [np, live]; }
-        else if (promo[p.ck]) { delete promo[p.ck]; promoMsgs.push(`↩️ ${p.key}: скидка снята, FazerCards вернул цену ($${live}), снова ${p.kgs} сом`); }
       }
       delete warned[p.ck];
       if (Math.abs(r - 1) <= COST_DRIFT) continue;
@@ -147,15 +203,13 @@ export async function syncAvailability(env, { force = false, now = Date.now() } 
   // список пакетов в продаже с прибылью меньше 5% (для Клода): [ключ, цена, закупка $, прибыль, цена по формуле]
   const fresh = new Map(drift.map(d => [d.ck, d.live])), low = [];
   for (const c of all) for (const p of c.packs) {
-    const cost = fresh.get(p.ck) || p.cost, profit = Math.round(p.kgs * 0.98 - cost * USD_KGS);
-    if (cost > 0 && p.kgs > 0 && !off[p.key] && !off[c.key + ':*'] && profit < p.kgs * 0.05) low.push([p.key, p.kgs, cost, profit, price5(cost)]);
+    const cost = fresh.get(p.ck) || p.cost, kgs = Math.max(p.kgs, auto[p.ck] ? auto[p.ck][0] : 0), profit = Math.round(profitOf(kgs, cost));
+    if (cost > 0 && kgs > 0 && !off[p.key] && !off[c.key + ':*'] && profit < Math.floor(kgs * MIN_MARGIN)) low.push([p.key, kgs, cost, profit, price5(cost)]);
   }
   await setMeta(env, 'price_low', JSON.stringify(low));
-  if (jumps.length) await notify(env, ('Цена поставщика отличается от нашей больше чем в 2 раза. Сам не меняю, скажите Клоду проверить:\n' + jumps.join('\n')).slice(0, 3500));
-  if (sale) { await setMeta(env, 'promo', JSON.stringify(promo)); await setMeta(env, 'promo_base', JSON.stringify(base)); promoCache = promo; promoAt = Date.now(); }
-  if (promoMsgs.length && !force) await notify(env, ('Акция вслед за FazerCards (до 7 декабря):\n' + promoMsgs.join('\n')).slice(0, 3500));
-  if (msgs.length) await notify(env, msgs.join('\n').slice(0, 3500));
-  if (drift.length) await notifyDrift(env, drift);
+  if (jumps.length) await notify(env, ('Цена поставщика отличается от нашей больше чем в 2 раза. Перешлите это Клоду, пусть проверит:\n' + jumps.join('\n')).slice(0, 3500));
+  await saveAuto(env, auto);
+  await dayLog(env, drift, states);   // в течение дня молчим, всё уходит одним списком с вечерним отчётом
   if (report.glitch.length && !force) {
     const last = Number(await getMeta(env, 'avail_glitch_at')) || 0;
     if (now - last > 6 * 3600 * 1000) { await setMeta(env, 'avail_glitch_at', now); await notify(env, '⚠️ Проверка каталога: сразу много паков пропало (' + report.glitch.join(', ') + '). Либо сбой чтения, либо поставщик заменил пакеты на новые. Ничего не отключал, перешлите это Клоду.'); }
@@ -179,14 +233,4 @@ export async function adminForceOn(env, key) {
 export async function adminAvailability(env) {
   const off = await getOffMap(env);
   return { off: Object.entries(off).map(([key, v]) => ({ key, since: v.since, reason: v.reason })), static: OFF_PKGS };
-}
-
-// Сообщение о новой себестоимости: что изменилось и какая теперь прибыль (значение уже записано в D1, вручную ничего вставлять не нужно)
-async function notifyDrift(env, drift) {
-  const profit = (kgs, usd) => Math.round(kgs - usd * USD_KGS - kgs * 0.02); // минус комиссия Finik 2%
-  const lines = drift.map(d => {
-    const pct = Math.round((d.live / d.was - 1) * 100), now = profit(d.kgs, d.live);
-    return `${now < 0 ? '⚠️ В МИНУС ' : ''}${d.key}: было $${d.was}, стало $${d.live} (${pct > 0 ? '+' : ''}${pct}%), прибыль ${profit(d.kgs, d.was)} → ${now} сом`;
-  });
-  await notify(env, ('💲 FazerCards изменил цены. Себестоимость обновлена автоматически (цены на сайте не менялись):\n' + lines.join('\n')).slice(0, 3500));
 }

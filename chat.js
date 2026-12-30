@@ -74,7 +74,7 @@
           }
         } else if (['cancelled', 'refunded', 'refund_due', 'balance'].indexOf(d.status) >= 0) {
           clearInterval(polls[a.id]);
-          var t2 = 'Заказ ' + a.id + ' отменён' + (d.status === 'cancelled' ? '' : d.status === 'balance' ? ', деньги на балансе сайта' : ', деньги вернём') + '. Если нужна помощь, напишите сюда.';
+          var t2 = 'Заказ ' + a.id + ' отменён' + (d.price_changed ? ': цены поменялись' : '') + (d.status === 'cancelled' ? '' : d.status === 'balance' ? ', деньги на балансе сайта' : ', деньги вернём') + '. Если нужна помощь, напишите сюда.';
           bubble('assistant', t2); msgs.push({ role: 'assistant', content: t2 }); save();
         }
       }).catch(function () {});

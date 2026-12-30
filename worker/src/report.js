@@ -2,6 +2,7 @@
 // Считаются только доставленные заказы: прибыль = цена − себестоимость по каталогу (cost_usd × курс).
 import { USD_KGS, FIN_WHERE } from './catalog.js';
 import { notify } from './notify.js';
+import { takeDayLog } from './avail.js';
 
 const TZ = 6 * 3600 * 1000; // Бишкек = UTC+6
 const REPORT_HOUR = 23, REPORT_MIN = 55;
@@ -55,5 +56,6 @@ export async function maybeSendReport(env, nowMs = Date.now()) {
   const dayKey = `${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}`;
   if ((await sentDay(env)) === dayKey) return;
   await setSentDay(env, dayKey);                            // сначала отметка — чтобы не слать дубли
-  await notify(env, await buildReport(env, nowMs));
+  const prices = await takeDayLog(env).catch(() => '');     // изменения цен поставщика за день одним списком
+  await notify(env, (await buildReport(env, nowMs)) + (prices ? '\n\n' + prices : ''));
 }

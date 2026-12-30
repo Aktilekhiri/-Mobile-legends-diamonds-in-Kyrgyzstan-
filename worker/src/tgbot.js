@@ -20,15 +20,9 @@ import { startTopup, startWalletOrder, linkTelegram, linkTarget, TOPUP_MIN, TOPU
 import { ownerForTg, balanceOf, history as walletHistory } from './ledger.js';
 import { aiChat, aiReady } from './aichat.js';
 import { chatLang, noteChatLang, setChatLang } from './i18n.js';
-import { getPromo, promoNow, isGameOff, GAME_OFF_TEXT } from './avail.js';
-// игра из каталога с ценами акции (если на пак действует скидка вслед за FazerCards)
-function shopFind(fn) {
-  const g = SHOP.find(fn), pm = promoNow();
-  if (!g) return g;
-  let ch = false;
-  const packs = g.packs.map(p => { const e = pm[g.id + '|' + p.k]; if (e && e[0] < p.p) { ch = true; return { ...p, p: e[0], was: p.p }; } return p; });
-  return ch ? { ...g, packs } : g;
-}
+import { getAuto, withAuto, isGameOff, GAME_OFF_TEXT } from './avail.js';
+// игра из каталога с действующими ценами
+const shopFind = fn => withAuto(SHOP.find(fn));
 
 const PAGE = 8;
 const ST_LABEL = { new: 'Ждёт проверки оплаты', manual: 'Ждёт выдачи', processing: 'Зачисляется', delivered: 'Выдан ✅', refund_due: 'Возврат', refunded: 'Деньги возвращены', cancelled: 'Отменён' };
@@ -81,7 +75,7 @@ async function showPacks(env, chat, msgId, gid, page) {
   const g = shopFind(x => x.id === gid); if (!g) return showGames(env, chat, msgId);
   if (await isGameOff(env, gid)) return showPhoto(env, chat, msgId, gid + '.png', `<b>${esc(g.name)}</b>\n⏳ ${GAME_OFF_TEXT}`, kb([[btn('« Игры', 'games')]]));
   const from = page * PAGE, list = g.packs.slice(from, from + PAGE);
-  const rows = list.map((p, i) => [btn(`${p.was ? '🔥 ' : ''}${p.first ? '⚠️ ' : ''}${p.l} · ${money(p.p)} сом`, `p:${gid}:${from + i}`)]);
+  const rows = list.map((p, i) => [btn(`${p.first ? '⚠️ ' : ''}${p.l} · ${money(p.p)} сом`, `p:${gid}:${from + i}`)]);
   const nav = []; if (page > 0) nav.push(btn('‹ Назад', `pg:${gid}:${page - 1}`)); if (from + PAGE < g.packs.length) nav.push(btn('Ещё ›', `pg:${gid}:${page + 1}`));
   if (nav.length) rows.push(nav);
   rows.push([btn('« Игры', 'games')]);
@@ -568,7 +562,7 @@ async function onMessage(env, msg) {
 export async function handleTgUpdate(env, u) {
   try {
     await ensureTg(env);
-    try { await getPromo(env); } catch (e) {}
+    try { await getAuto(env); } catch (e) {}
     { const m = u.message || (u.callback_query && u.callback_query.message), from = (u.message || u.callback_query || {}).from;   // язык клиента по настройкам Telegram (один раз)
       if (m && m.chat && m.chat.type === 'private' && from) await noteChatLang(env, m.chat.id, from.language_code); }
     if (u.callback_query) await onCallback(env, u.callback_query);

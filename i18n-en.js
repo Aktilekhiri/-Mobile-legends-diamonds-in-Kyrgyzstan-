@@ -1279,6 +1279,8 @@ window.DK_I18N_EN = {
 "Перенос долга": "Debt transfer",
 "Не удалось создать оплату. Попробуйте ещё раз или напишите в поддержку.": "Could not create the payment. Try again or contact support.",
 "Нет связи с сервером. Попробуйте ещё раз.": "No connection to the server. Please try again.",
-"Войдите через Google или Telegram, затем нажмите «Повторить».": "Sign in with Google or Telegram, then tap \"Retry\"."
+"Войдите через Google или Telegram, затем нажмите «Повторить».": "Sign in with Google or Telegram, then tap \"Retry\".",
+"Цены поменялись. Заказ отменён, деньги вернулись на ваш баланс. Откройте пакет заново и закажите по новой цене.": "Prices have changed. The order was cancelled and the money returned to your balance. Open the package again and order at the new price.",
+"Цены поменялись, пока шла оплата, поэтому заказ отменён. Обновите страницу и закажите по новой цене.": "Prices changed while you were paying, so the order was cancelled. Refresh the page and order at the new price."
 }
 };

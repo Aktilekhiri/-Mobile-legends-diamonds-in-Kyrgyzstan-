@@ -1,7 +1,7 @@
 // Заказы: приём с сайта, подтверждение оплаты админом, выдача через FazerCards, возврат.
 import { CATALOGS, GAMES, MAX_AUTO_COST_USD, USD_KGS, OFF_PKGS, MLBB_REGIONS, catEntry, starsPrice } from './catalog.js';
 import { fzCreateOrder, fzGetOrder, FZ_READY } from './fazercards.js';
-import { isPkgOff, isGameOff, GAME_OFF_TEXT, markPkgOff, getPromo } from './avail.js';
+import { isPkgOff, isGameOff, GAME_OFF_TEXT, markPkgOff, getAuto, lossNow } from './avail.js';
 // Наборы уровня Free Fire покупаются один раз и доступны не каждому игроку: «unavailable» по заказу значит «недоступно этому аккаунту», пак у всех не прячем
 const PER_PLAYER_PKG = pkg => /^level_up_package_/.test(String(pkg || ''));
 import { notify, notifyPhoto, defer } from './notify.js';
@@ -38,6 +38,7 @@ function safeEq(a, b) {
 const publicView = o => ({
   id: o.id, status: o.status, pkg_label: o.pkg_label, price_kgs: o.price_kgs, region: o.region,
   created_at: o.created_at, finished_at: o.finished_at,
+  price_changed: ['balance', 'refund_due', 'refunded'].includes(o.status) && /\[price\]/.test(o.fail_reason || ''),
   confirmed_at: o.confirmed_at || 0, refund_req: o.refund_req || '', can_balance: !!(o.user_id || o.tg_chat),
   // заказ вернулся, потому что аккаунт другого региона (FazerCards: Region mismatch Player region "PK"): сайт подскажет, какой регион выбрать
   wrong_region: ['balance', 'refunded', 'refund_due', 'cancelled'].includes(o.status) ? ((String(o.fail_reason || '').match(/Player region "([A-Z]{2,6})"/) || [])[1] || '') : '',
@@ -152,11 +153,11 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
     if (qty > 1 && (region === 'russia' || region === 'tgstars' || !cat0 || !cat0.offer || (game && (game.direct || game.type === 'gift_cards')) || /pass/i.test(pkg))) return { error: 'Для этого пакета количество изменить нельзя' };
   }
   const minPrice = cat0 && cat0.cost > 0 ? Math.floor(cat0.cost * USD_KGS) * qty : (COMPETITOR_PRICES[region + ':' + pkg] ? COMPETITOR_PRICES[region + ':' + pkg].price : 20) * qty;
-  const sup = opts.promo ? null : (await getPromo(env))[region + '|' + pkg];   // скидка акции вслед за поставщиком: [цена, себестоимость]
-  if (!opts.promo && !sup && price < minPrice) return { error: 'Некорректная сумма заказа' };
+  if (!opts.promo && price < minPrice) return { error: 'Цена изменилась, обновите страницу' };
   // цена с сайта не ниже каталожной (shop_data.js, генерируется из index.html). До 28.12.2026 был запас 6% на скидку выходных: ею можно было самому себе сбить цену
   if (!opts.promo) {
-    const ref = sup ? sup[0] : refPack && refPack.p;
+    const auto = await getAuto(env), up = auto[region + '|' + pkg], s50 = auto['tgstars|50'];   // поднятая цена (avail.js), если закупка выросла
+    const ref = refPack ? Math.max(refPack.p, up ? up[0] : 0) : region === 'tgstars' && s50 ? Math.ceil(Number(pkg) * s50[0] / 50 / 5) * 5 : 0;
     if (ref > 0 && price < ref * qty) return { error: 'Цена изменилась, обновите страницу' };
   }
 
@@ -311,7 +312,22 @@ async function isBanned(env, owner, player) {
 
 // Подтверждение оплаты: отправляем заказ на FazerCards (один раз, ключ идемпотентности = код заказа)
 // byOwner: владелец нажал «Подтвердить и выдать» в боте — тогда лимиты ниже не действуют (проверка оплаты действует всегда)
-export async function confirmOrder(env, id, byOwner = false) {
+// Отмена оплаченного заказа из-за подорожавшей закупки: метка [price] в fail_reason меняет тексты клиенту (бот, сайт)
+async function cancelByPrice(env, o, cost, quiet) {   // quiet: клиент увидит ответ сразу (оплата с баланса), второе сообщение не нужно
+  const note = ` [price] закупка подорожала до $${cost}`;
+  if (await ownerForOrder(env, o)) {
+    if (!(await claim(env, o, 'balance', note))) return { error: 'Заказ уже обработан', status: 409, hold: true };
+    await refundOrderToWallet(env, { ...o, fail_reason: note });
+    if (!quiet) await tgNotifyOrder(env, o.id, 'balance');
+  } else {
+    if (!(await claim(env, o, 'refund_due', note))) return { error: 'Заказ уже обработан', status: 409, hold: true };
+    await notify(env, `💲 Заказ ${o.id} отменён: закупка подорожала до $${cost}, вышел бы убыток. У клиента нет аккаунта, верните ${o.price_kgs} сом (${o.method}, тел. ${o.phone || '—'}) и нажмите «Деньги отправлены».`);
+    await tgNotifyOrder(env, o.id, 'refund');
+  }
+  return { error: 'Закупка подорожала, заказ отменён, деньги вернулись клиенту', status: 409, hold: true, priceChanged: true };
+}
+
+export async function confirmOrder(env, id, byOwner = false, quiet = false) {
   const o = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first();
   if (!o) return { error: 'Заказ не найден', status: 404 };
   if (o.status !== 'new') return { error: 'Заказ уже обработан (статус: ' + o.status + ')', status: 409 };
@@ -322,6 +338,11 @@ export async function confirmOrder(env, id, byOwner = false) {
   if (!byOwner && /^\[hold\]/.test(o.fail_reason || '')) return { error: 'ждёт решения владельца', status: 409, hold: true };
   const hold = byOwner ? '' : await holdReason(env, o);
   if (hold) return holdOrder(env, o, hold);
+  // закупка успела подорожать, и заказ ушёл бы в убыток: не покупаем, деньги клиенту на баланс
+  if (o.method !== 'promo' && o.method !== 'Для себя') {
+    const cost = await lossNow(env, o);
+    if (cost) return cancelByPrice(env, o, cost, quiet);
+  }
   // сразу блокируем повторное нажатие
   // лимиты закупок повторены в WHERE: пачка одновременных заказов не проскочит между проверкой и блокировкой
   const now = Date.now(), lim = byOwner ? 1e9 : 0;

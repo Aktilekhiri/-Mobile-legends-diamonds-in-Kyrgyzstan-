@@ -63,6 +63,7 @@ export async function handleTopupPayment(env, paymentId, paid, txId, again = fal
 }
 
 // ---------- оплата заказа с баланса ----------
+const PRICE_CHANGED = 'Цены поменялись. Заказ отменён, деньги вернулись на ваш баланс. Откройте пакет заново и закажите по новой цене.';
 export async function startWalletOrder(env, ip, b, owner, userId, tg) {
   await ensureWallet(env);
   // блэклист по аккаунту (инцидент 28.12.2026: взлом админки, заказы с баланса шли без телефона)
@@ -81,7 +82,8 @@ export async function startWalletOrder(env, ip, b, owner, userId, tg) {
   }
   const who = await ownerLabel(env, owner);
   await notify(env, `💰 Заказ ${o.id} оплачен с баланса (${who})\n${orderCard(o)}\n⏳ Выдаю автоматически.`);
-  const c = await confirmOrder(env, o.id);
+  const c = await confirmOrder(env, o.id, false, true);
+  if (c.priceChanged) return { error: PRICE_CHANGED, status: 409 };
   if (c.error && !c.hold) await notify(env, `⚠️ Заказ ${o.id} оплачен с баланса, но авто-выдача не удалась: ${c.error}. Выдайте вручную или верните деньги на баланс кнопкой под заказом.`);
   return { id: r.id, secret: r.secret, balance: d.balance };
 }

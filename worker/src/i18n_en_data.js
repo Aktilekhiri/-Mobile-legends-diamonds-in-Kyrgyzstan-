@@ -326,6 +326,7 @@ export default {
 "Ближний Восток (MENA)": "Middle East (MENA)",
 "Больше": "More",
 "На этот ID уже покупали пакет 500+500, а бонус даётся один раз. Выберите обычный пакет. Деньги не списаны.": "The 500+500 package has already been bought for this ID, and the bonus is given only once. Choose a regular package. You have not been charged.",
+"Пока деньги на балансе, в течение 3 суток мы можем выполнить заказ повторно. Если он больше не нужен, напишите в поддержку.": "While the money is on your balance, we may fulfil the order again within 3 days. If you no longer need it, contact support.",
 "Бонус даётся один раз на каждый пакет.": "The bonus is given once for each package.",
 "В этом случае деньги вернутся только на баланс сайта, не на карту.": "In this case the money will be returned to the site balance only, not to a card.",
 "Если бонус уже использован, заказ не выполнится, а деньги вернутся только на баланс сайта.": "If the bonus has already been used, the order will not be fulfilled and the money will be returned to the site balance only.",
@@ -1655,6 +1656,7 @@ export default {
 "Free Fire (Индонезия)": "Free Fire (Indonesia)",
 "Цены поменялись. Заказ отменён, деньги вернулись на ваш баланс. Откройте пакет заново и закажите по новой цене.": "Prices have changed. The order was cancelled and the money returned to your balance. Open the package again and order at the new price.",
 "отменён: цены поменялись": "was cancelled: prices have changed",
+"сом вернулись на баланс.": "KGS returned to your balance.",
 "сом вернулись на баланс. Новая цена уже на сайте и в боте, можно заказать заново.": "KGS returned to your balance. The new price is already on the site and in the bot, you can order again.",
 "Цены поменялись, пока шла оплата. Можно заказать заново по новой цене.": "Prices changed while you were paying. You can order again at the new price."
 };

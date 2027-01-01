@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head><script>if(top!==self){try{void top.location.href}catch(e){document.documentElement.style.display='none';try{top.location=self.location}catch(e2){}}}</script>
-<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=12';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
+<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=13';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
 <script>/* секрет заказа прячем из адреса до загрузки аналитики */try{var dkU=new URL(location.href),dkC=dkU.searchParams.get('order')||dkU.searchParams.get('paid'),dkS2=dkU.searchParams.get('s');if(dkC&&dkS2){if(!localStorage.getItem('dk_sec_'+dkC))localStorage.setItem('dk_sec_'+dkC,dkS2);window.dkSec=localStorage.getItem('dk_sec_'+dkC)||dkS2;dkU.searchParams.delete('s');history.replaceState(history.state,'',dkU)}}catch(e){}</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-8VHWSKPLBM"></script>
@@ -3260,6 +3260,7 @@ function opRender(o) {
     ${!o.mine ? '<p class="op-hint">Подробности видны на том устройстве, где оформлен заказ.</p>' : ''}
     <div class="suc-delivery" id="opDelivery" hidden></div>
     ${o.wrong_region ? `<div class="wait-card sent">${esc(wrongRegionText(o.wrong_region))}</div>` : ''}
+    ${o.status === 'balance' && !o.price_changed && !o.wrong_region && Date.now() - o.created_at < 3 * 86400000 ? '<div class="wait-card sent">Пока деньги на балансе, в течение 3 суток мы можем выполнить заказ повторно. Если он больше не нужен, напишите в поддержку.</div>' : ''}
     ${o.price_changed ? '<div class="wait-card sent">Цены поменялись, пока шла оплата, поэтому заказ отменён. Обновите страницу и закажите по новой цене.</div>' : ''}
     ${waitCard(o, _opSec)}
     <div class="rv-slot" id="opReview"></div>

@@ -106,7 +106,7 @@ export async function refundOrderToWallet(env, o) {
     const who = await ownerLabel(env, owner);
     const pc = /\[price\]/.test(o.fail_reason || '');   // отменён, потому что закупка подорожала
     await notify(env, `↩️ Заказ ${o.id} ${pc ? 'отменён, иначе был бы убыток:' + o.fail_reason.split('[price]')[1] : 'не выполнен'}. ${amount} сом зачислено на баланс клиента (${who}). Баланс: ${r.balance} сом.`);
-    if (!pc) await tellOwner(env, owner, `↩️ <b>Заказ ${esc(o.id)} не удалось выполнить</b>\n${amount} сом возвращены на ваш баланс (сейчас ${r.balance} сом). Можно заказать заново: нажмите «💰 Баланс» или выберите игру.`);
+    if (!pc) await tellOwner(env, owner, `↩️ <b>Заказ ${esc(o.id)} не удалось выполнить</b>\n${amount} сом возвращены на ваш баланс (сейчас ${r.balance} сом). Можно заказать заново: нажмите «💰 Баланс» или выберите игру.\nПока деньги на балансе, в течение 3 суток мы можем выполнить заказ повторно. Если он больше не нужен, напишите в поддержку.`);
   }
   return true;
 }

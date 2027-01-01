@@ -96,8 +96,8 @@ async function showSummary(env, chat, msgId, st) {
   st.step = 'confirm'; await setSt(env, chat, st);
   const srv = st.srv ? (g.servers ? ((g.servers.find(x => x.v === st.srv) || {}).l || st.srv) : st.srv) : '';
   let t = `<b>Проверьте заказ</b>\n\nИгра: ${esc(g.name)}\nПакет: ${esc(p.l)}\n` + (g.none ? '' : `${g.user ? 'Username' : 'ID'}: <code>${esc(g.user ? '@' + st.pid : st.pid)}</code>\n`) + (srv ? `Сервер: ${esc(srv)}\n` : '') + `Сумма: <b>${money(p.p)} сом</b>`;
-  if (p.first) t += '\n\n⚠️ Этот пакет только для <b>первого пополнения</b> аккаунта. Если вы уже пополняли этот аккаунт в Mobile Legends, выберите другой пакет: иначе заказ может обрабатываться долго и не выполнится. Деньги в этом случае вернутся только на баланс сайта, не на карту.';
-  await show(env, chat, msgId, t, kb([[btn(p.first ? '✅ Верно, я ещё не пополнял аккаунт' : '✅ Всё верно, к оплате', 'ok')], [btn('✏️ Изменить ID', 'ed')], CANCEL]));
+  if (p.first) t += '\n\n⚠️ Этот пакет только для <b>первого пополнения</b> алмазами этого размера. Откройте в игре «Пополнить»: на этом пакете должна быть красная метка «Первое пополнение». Если её нет, выберите другой пакет: заказ будет долго обрабатываться и отменится. Деньги в этом случае вернутся только на баланс сайта, не на карту.';
+  await show(env, chat, msgId, t, kb([[btn(p.first ? '✅ Метка есть, к оплате' : '✅ Всё верно, к оплате', 'ok')], [btn('✏️ Изменить ID', 'ed')], CANCEL]));
 }
 
 async function showMethods(env, chat, msgId, st) {

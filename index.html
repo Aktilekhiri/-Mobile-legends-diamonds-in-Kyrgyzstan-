@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head><script>if(top!==self){try{void top.location.href}catch(e){document.documentElement.style.display='none';try{top.location=self.location}catch(e2){}}}</script>
-<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=11';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
+<meta charset="UTF-8"><script>/* EN: прячем страницу до перевода (без мигания русского) и сразу грузим словарь */try{var dkL=localStorage.getItem('lang');if(dkL==='en'||(!dkL&&!/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)&&!Array.prototype.some.call(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'ru'],function(x){return /^(ru|ky|kk|uz|tg|be|uk)/i.test(String(x))}))){document.documentElement.classList.add('i18n-wait');var dkS=document.createElement('script');dkS.id='dkEnDict';dkS.src='/i18n-en.js?v=12';dkS.async=true;document.head.appendChild(dkS);}}catch(e){}</script><style>html.i18n-wait body{opacity:0}</style>
 <script>/* секрет заказа прячем из адреса до загрузки аналитики */try{var dkU=new URL(location.href),dkC=dkU.searchParams.get('order')||dkU.searchParams.get('paid'),dkS2=dkU.searchParams.get('s');if(dkC&&dkS2){if(!localStorage.getItem('dk_sec_'+dkC))localStorage.setItem('dk_sec_'+dkC,dkS2);window.dkSec=localStorage.getItem('dk_sec_'+dkC)||dkS2;dkU.searchParams.delete('s');history.replaceState(history.state,'',dkU)}}catch(e){}</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-8VHWSKPLBM"></script>
@@ -1336,7 +1336,7 @@
 </style>
 <link rel="stylesheet" href="accounts.css?v=95">
 <script>try{var _n=navigator;if((_n.deviceMemory&&_n.deviceMemory<=4)||(_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lite')}catch(e){}</script>
-<link rel="stylesheet" href="theme.css?v=147">
+<link rel="stylesheet" href="theme.css?v=148">
 <style id="rbHeroCss">.rb-hero{background:linear-gradient(180deg,#F9B233,#F6A623);padding:22px 5% 26px;border-bottom:1px solid var(--border)}.rb-hero .rb-top{display:flex;gap:14px;align-items:center;max-width:1100px;margin:0 auto}.rb-hero .rb-ic{width:64px;height:64px;border-radius:16px;flex:none;box-shadow:0 2px 8px rgba(20,30,60,.2)}.rb-hero h1{font-family:'Rajdhani',sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.1;color:#101828;margin:0}.rb-hero .rb-sub{color:#3a2a05;font-weight:700;margin:4px 0 0}.rb-chips{max-width:1100px;margin:14px auto 0;background:rgba(255,255,255,.55);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;color:#101828;font-size:.92rem}.rb-info{max-width:1100px;margin:12px auto 0;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 1px 4px rgba(20,30,60,.1)}.rb-info p{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:#344054;font-size:.95rem}.rb-info p b{flex:none}</style><style id="gwAnim">.giveaway{position:relative;overflow:hidden;isolation:isolate}
 .giveaway::before{content:"";position:absolute;inset:-60%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 60%,rgba(80,220,255,.35) 75%,transparent 90%);animation:gwSpin 6s linear infinite}
 .giveaway::after{content:"";position:absolute;inset:2px;border-radius:inherit;z-index:-1;background:var(--surface,#fff)}
@@ -1707,7 +1707,7 @@
       <div class="region-fix" id="regionFix" role="status" hidden></div>
       <button type="button" class="help-btn" id="helpBtn" onclick="toggleIdGuide()">? Где найти ID</button>
       <div class="id-guide" id="idGuide" hidden style="background:rgba(255,186,8,.06); padding:13px; border-radius:12px;"><strong>📖 Как найти ID?</strong><br>Профиль → ваш ID (123456789) и сервер в скобках (1234)</div>
-      <div class="first-warn" id="firstWarn" hidden><strong>⚠️ Только для первого пополнения</strong><p>Бонус даётся один раз на аккаунт. Если вы его уже получали, заказ не выполнится, а деньги вернутся только на баланс сайта.</p><label class="first-ok"><input type="checkbox" id="firstOk" onchange="updateBuyBtn()"> Я ещё ни разу не пополнял этот аккаунт. Если бонус уже использован, согласен на возврат только на баланс сайта</label></div>
+      <div class="first-warn" id="firstWarn" hidden><strong>⚠️ Только для первого пополнения</strong><p>Откройте в игре «Пополнить»: на этом пакете должна быть красная метка «Первое пополнение». Нет метки — бонус уже использован: заказ не выполнится, а деньги вернутся только на баланс сайта.</p><figure class="first-pic"><img src="/img/hints/first-topup.webp" width="850" height="354" alt="Красная метка «Первое пополнение» в игре" loading="lazy" decoding="async"><figcaption>Слева метка есть, справа метки нет</figcaption></figure><label class="first-ok"><input type="checkbox" id="firstOk" onchange="updateBuyBtn()"> Проверил, красная метка в игре есть. Если бонус уже использован, согласен на возврат только на баланс сайта</label></div>
       <label class="id-ok" id="idOkRow" hidden><input type="checkbox" id="idOk" onchange="updateBuyBtn()"><span id="idOkText"></span></label>
       <div class="pm-row" id="pmRow" hidden><button type="button" class="pm on" id="pmFinik" onclick="setPm('finik')">⚡ QR банка</button><button type="button" class="pm" id="pmWallet" onclick="setPm('wallet')">💰 С баланса</button></div>
       <button class="btn-primary btn-full" onclick="payNow()" id="buyBtn" disabled style="margin-top:14px; opacity:0.5">Оплатить</button>
@@ -2437,7 +2437,7 @@ const PKG_NOTES = {
   'hsr:express_supply_pass': ['Express Supply Pass', ['(30 дней)', 'Сразу 300 Oneiric Shard + ежедневно за вход 90 Stellar Jade. Награду нужно забирать в игре каждый день.']],
   'zzz:inter_knot_membership': ['Inter-Knot Membership', ['(30 дней)', 'Сразу 300 Monochrome + ежедневно за вход 90 Polychrome. Награду нужно забирать в игре каждый день.']]
 };
-const FIRST_NOTE = ['Только на первое пополнение', ['Бонус даётся один раз на аккаунт.', 'Если вы уже пополняли этот аккаунт в Mobile Legends, выберите другой пакет: иначе заказ может обрабатываться очень долго и не выполнится.', 'В этом случае деньги вернутся только на баланс сайта, не на карту.']];
+const FIRST_NOTE = ['Только на первое пополнение', ['Бонус даётся один раз на каждый пакет.', 'Откройте в игре «Пополнить»: на этом пакете должна быть красная метка «Первое пополнение». Если её нет, выберите другой пакет: заказ будет долго обрабатываться и отменится.', 'В этом случае деньги вернутся только на баланс сайта, не на карту.'], ['/img/hints/first-topup.webp'], 'Слева метка есть, справа метки нет'];
 const ROBUX_NOTE = ['Код пополнения Robux', ['Вы получите код, а не пополнение по ID.', 'Активируйте его на roblox.com/redeem, войдя в тот аккаунт, куда нужны Robux. Использованный код вернуть нельзя.', 'Сохраните код сразу после получения (скриншот).']];
 function pkgNote(p) {
   if (!p) return null;
@@ -2450,7 +2450,7 @@ function showPkgNote(id) {
   let m = document.getElementById('pkgNoteModal');
   if (!m) { m = document.createElement('div'); m.id = 'pkgNoteModal'; m.className = 'pn-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); document.body.appendChild(m); m.addEventListener('click', e => { if (e.target === m) closePkgNote(); }); document.addEventListener('keydown', e => { if (e.key === 'Escape') closePkgNote(); }); }
   const title = p.type === 'pass' ? p.name : p.totalDiamonds + ' ' + (p.unit || '');
-  m.innerHTML = '<div class="pn-sheet"><div class="pn-head"><div class="pn-ti"><strong>' + esc(n[0] || title) + '</strong><span class="pn-warn"><i>!</i> Внимание</span></div><button type="button" class="pn-x" aria-label="Закрыть" onclick="closePkgNote()">✕</button></div><div class="pn-body">' + n[1].map(t => '<p>' + esc(t) + '</p>').join('') + (n[2] ? '<p class="pn-cap">Так выглядит экран в игре. Если на нужном наборе написано «Недоступно» (справа, Ур.30), его купить нельзя:</p>' + n[2].map(u => '<img class="pn-img" src="' + u + '" alt="Наборы повышения уровня в Free Fire" loading="lazy">').join('') : '') + '</div><button type="button" class="btn-primary btn-full" onclick="closePkgNote()">Понятно</button></div>';
+  m.innerHTML = '<div class="pn-sheet"><div class="pn-head"><div class="pn-ti"><strong>' + esc(n[0] || title) + '</strong><span class="pn-warn"><i>!</i> Внимание</span></div><button type="button" class="pn-x" aria-label="Закрыть" onclick="closePkgNote()">✕</button></div><div class="pn-body">' + n[1].map(t => '<p>' + esc(t) + '</p>').join('') + (n[2] ? '<p class="pn-cap">' + (n[3] || 'Так выглядит экран в игре. Если на нужном наборе написано «Недоступно» (справа, Ур.30), его купить нельзя:') + '</p>' + n[2].map(u => '<img class="pn-img" src="' + u + '" alt="' + (n[3] || 'Наборы повышения уровня в Free Fire') + '" loading="lazy">').join('') : '') + '</div><button type="button" class="btn-primary btn-full" onclick="closePkgNote()">Понятно</button></div>';
   m.classList.add('open'); document.body.style.overflow = 'hidden';
 }
 function showNotice(text) {
@@ -4244,7 +4244,7 @@ g.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.ta
 function updNightNote() { try { const on = bishkekHour() < 8; document.querySelectorAll('.night-note').forEach(e => e.classList.toggle('on', on)); } catch (e) {} }
 updNightNote(); setInterval(updNightNote, 60000);
 </script>
-<script src="/chat.js?v=11" defer></script>
+<script src="/chat.js?v=12" defer></script>
 <script>
 // ===== Баннер-карусель на главной =====
 (function () {

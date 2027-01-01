@@ -1166,3 +1166,14 @@ body.v2 .trust-icon svg,body.v2 .ficon svg{width:24px;height:24px}
 @keyframes dkspin{to{transform:rotate(360deg)}}
 #dkBye{position:fixed;left:50%;bottom:90px;z-index:9999;transform:translate(-50%,24px);opacity:0;pointer-events:none;background:#16a34a;color:#fff;font:700 .95rem Nunito,sans-serif;padding:12px 20px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:opacity .25s,transform .25s}
 #dkBye.on{opacity:1;transform:translate(-50%,0)}
+
+/* Контраст текста в трёх темах: на акцентном цвете текст --on-accent (в чёрной и синей теме он тёмный) */
+.ft-btn.main,.ps-n,.step-n,.bn-ava,.lv-play,.acc-chip.on,.acc-act.pri,.sf-go,body.v2 .pkg-card.selected .pkg-buy{color:var(--on-accent)!important}
+.pkg-warn,.pn-warn i,.pn-bang{color:#1a1200}
+.op-pay{background:linear-gradient(135deg,#166534,#15803D)}
+html:not([data-theme]) body.v2 .zone-warn{color:#b42318}
+html[data-theme] .pn-warn{color:#ffb84d}
+.rb-hero h1{color:#101828!important}.rb-hero .rb-sub{color:#3a2a05!important}.rb-hero .rb-info p,.rb-hero .rb-info p b,.rb-hero .rb-info p span{color:#344054!important}.rb-hero .rb-info a{color:#1749B8!important}
+.hm-rep-c>i{color:var(--on-accent)!important}
+html[data-theme] .lr-card figcaption span{color:#6ee7b7!important}
+html:not([data-theme]) .lr-stars{color:#b45309}

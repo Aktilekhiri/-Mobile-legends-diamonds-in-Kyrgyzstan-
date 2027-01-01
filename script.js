@@ -355,7 +355,7 @@
     if (EN) return cb();
     if (window.DK_I18N_EN) { prepEn(); return cb(); }
     var s = document.getElementById("dkEnDict");
-    if (!s) { s = document.createElement("script"); s.id = "dkEnDict"; s.src = "/i18n-en.js?v=9"; document.head.appendChild(s); }
+    if (!s) { s = document.createElement("script"); s.id = "dkEnDict"; s.src = "/i18n-en.js?v=10"; document.head.appendChild(s); }
     s.addEventListener("load", function () { prepEn(); cb(); });
     s.addEventListener("error", function () { cb(); });
   }

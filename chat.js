@@ -148,7 +148,7 @@
   function summary() {
     var g = gameById(S.g), p = g.packs[S.pi]; S.step = 'confirm';
     var srv = S.srv && g.servers ? ((g.servers.filter(function (x) { return x.v === S.srv; })[0] || {}).l || S.srv) : S.srv;
-    say('Проверьте заказ:\nИгра: ' + g.name + '\nПакет: ' + p.l + '\n' + (g.none ? '' : (g.user ? 'Username: ' : 'ID: ') + S.pid + '\n') + (srv ? 'Сервер/Zone: ' + srv + '\n' : '') + (S.phone ? 'Телефон: ' + S.phone + '\n' : '') + 'Сумма: ' + money(p.p) + ' сом' + (p.first ? '\n⚠️ Пакет только для первого пополнения аккаунта.' : '') + '\nПосле зачисления на указанный ID возврат невозможен, проверьте данные.');
+    say('Проверьте заказ:\nИгра: ' + g.name + '\nПакет: ' + p.l + '\n' + (g.none ? '' : (g.user ? 'Username: ' : 'ID: ') + S.pid + '\n') + (srv ? 'Сервер/Zone: ' + srv + '\n' : '') + (S.phone ? 'Телефон: ' + S.phone + '\n' : '') + 'Сумма: ' + money(p.p) + ' сом' + (p.first ? '\n⚠️ Пакет только для первого пополнения аккаунта.\nЕсли бонус уже использован, заказ не выполнится, а деньги вернутся только на баланс сайта.' : '') + '\nПосле зачисления на указанный ID возврат невозможен, проверьте данные.');
     chips([{ t: '✅ Всё верно', f: function () { choosePay(); } }, { t: '✏️ Изменить ID', f: function () { askId(); } }, { t: 'Отмена', f: function () { say('Отменено. Что нужно пополнить?'); menu(); } }]);
   }
   function choosePay() {

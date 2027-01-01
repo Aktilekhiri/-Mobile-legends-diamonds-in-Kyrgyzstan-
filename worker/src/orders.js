@@ -150,7 +150,7 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
   if (!opts.promo) {
     qty = Math.floor(Number(b.qty) || 1);
     if (qty < 1 || qty > 10) return { error: 'Количество: от 1 до 10' };
-    if (qty > 1 && (region === 'russia' || region === 'tgstars' || !cat0 || !cat0.offer || (game && (game.direct || game.type === 'gift_cards')) || /pass/i.test(pkg))) return { error: 'Для этого пакета количество изменить нельзя' };
+    if (qty > 1 && ((refPack && refPack.first) || region === 'russia' || region === 'tgstars' || !cat0 || !cat0.offer || (game && (game.direct || game.type === 'gift_cards')) || /pass/i.test(pkg))) return { error: 'Для этого пакета количество изменить нельзя' };
   }
   const minPrice = cat0 && cat0.cost > 0 ? Math.floor(cat0.cost * USD_KGS) * qty : (COMPETITOR_PRICES[region + ':' + pkg] ? COMPETITOR_PRICES[region + ':' + pkg].price : 20) * qty;
   if (!opts.promo && price < minPrice) return { error: 'Цена изменилась, обновите страницу' };
@@ -159,6 +159,12 @@ export async function createOrder(env, ip, b, userId = null, opts = {}) {
     const auto = await getAuto(env), up = auto[region + '|' + pkg], s50 = auto['tgstars|50'];   // поднятая цена (avail.js), если закупка выросла
     const ref = refPack ? Math.max(refPack.p, up ? up[0] : 0) : region === 'tgstars' && s50 ? Math.ceil(Number(pkg) * s50[0] / 50 / 5) * 5 : 0;
     if (ref > 0 && price < ref * qty) return { error: 'Цена изменилась, обновите страницу' };
+  }
+
+  // «500+500» второй раз на тот же ID поставщик не выдаёт (висит и отменяется): отказываем до оплаты. «50+5» повторно проходит, его не трогаем
+  if (!opts.promo && pkg === '500+500' && refPack && refPack.first) {
+    const was = await env.DB.prepare("SELECT 1 AS x FROM orders WHERE player_id = ? AND server_id = ? AND region = ? AND pkg = ? AND status IN ('delivered','processing') LIMIT 1").bind(player, server, region, pkg).first();
+    if (was) return { error: 'На этот ID уже покупали пакет 500+500, а бонус даётся один раз. Выберите обычный пакет. Деньги не списаны.', status: 409 };
   }
 
   // защита от спама: не более 8 заказов с одного IP за час

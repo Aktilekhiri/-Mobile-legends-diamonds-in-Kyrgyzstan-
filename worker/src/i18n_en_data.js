@@ -325,6 +325,7 @@ export default {
 "Ближний Восток": "Middle East",
 "Ближний Восток (MENA)": "Middle East (MENA)",
 "Больше": "More",
+"На этот ID уже покупали пакет 500+500, а бонус даётся один раз. Выберите обычный пакет. Деньги не списаны.": "The 500+500 package has already been bought for this ID, and the bonus is given only once. Choose a regular package. You have not been charged.",
 "Бонус даётся один раз на аккаунт.": "The bonus is given once per account.",
 "В этом случае деньги вернутся только на баланс сайта, не на карту.": "In this case the money will be returned to the site balance only, not to a card.",
 "Если бонус уже использован, заказ не выполнится, а деньги вернутся только на баланс сайта.": "If the bonus has already been used, the order will not be fulfilled and the money will be returned to the site balance only.",

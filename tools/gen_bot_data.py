@@ -46,6 +46,7 @@ for k, g in gd.items():
     packs.sort(key=lambda x: (x['t'] == 0, x['t']))
     e = dict(id=k, region=k, name=g['name'], hint=hints.get(k, ''), i=g.get('icon') or '🎮', packs=packs)
     if g.get('kind') == 'none': e['none'] = 1
+    if g.get('kind') == 'none' and g.get('redeem'): e['redeem'] = g['redeem']['t'] + (' ' + g['redeem']['u'] if g['redeem'].get('u') else '')  # как активировать код: для ИИ-чата
     if g.get('kind') == 'username': e['user'] = 1
     if g.get('servers'): e['servers'] = g['servers']
     if g.get('zone'): e['zone'] = 1

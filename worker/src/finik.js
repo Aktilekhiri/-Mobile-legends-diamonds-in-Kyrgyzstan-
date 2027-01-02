@@ -192,13 +192,17 @@ export async function retryStuckFinikOrders(env) {
   await ensure(env);
   const { results } = await env.DB.prepare(
     `SELECT o.id FROM orders o JOIN (SELECT order_id, SUM(amount) AS paid FROM finik_payments GROUP BY order_id) f ON f.order_id = o.id
-     WHERE o.method = 'Finik' AND o.status = 'new' AND f.paid + 0.01 >= o.price_kgs AND o.created_at < ?`
-  ).bind(Date.now() - 60000).all();
+     WHERE o.method = 'Finik' AND o.status = 'new' AND f.paid + 0.01 >= o.price_kgs AND o.created_at < ?1
+     UNION ALL
+     SELECT o.id FROM orders o JOIN (SELECT ref, -SUM(amount) AS paid FROM wallet_tx GROUP BY ref) w ON w.ref = o.id
+     WHERE o.method = 'Баланс' AND o.status = 'new' AND COALESCE(o.fail_reason,'') = '' AND w.paid >= ROUND(o.price_kgs) AND o.created_at < ?1`
+  ).bind(Date.now() - 60000).all(); // «Баланс» (с 02.01.2027, DK-2795): только без причины отказа, иначе решает владелец кнопкой
   for (const row of results || []) {
     const r = await confirmOrder(env, row.id);
     if (r.hold) continue; // придержан, владельцу уже написали
+    if (r.error) await env.DB.prepare("UPDATE orders SET fail_reason = ? WHERE id = ? AND method = 'Баланс' AND status = 'new' AND COALESCE(fail_reason,'') = ''").bind(String(r.error).slice(0, 250), row.id).run(); // чтобы не писать каждую минуту
     await notify(env, r.error
       ? `⚠️ Заказ ${row.id}: оплата была, но выдача зависла — авто-восстановление тоже не удалось (${r.error}). Проверьте вручную.`
-      : `🔁 Заказ ${row.id}: оплата была, но выдача зависла (сбой вебхука) — довыдал автоматически по защите от сбоев.`);
+      : `🔁 Заказ ${row.id}: оплата была, но выдача зависла — довыдал автоматически по защите от сбоев.`);
   }
 }

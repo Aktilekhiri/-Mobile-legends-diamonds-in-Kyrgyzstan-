@@ -27,7 +27,7 @@ export async function sendMail(env, to, subject, html) {
   } catch (e) { console.log('mail error', String(e && e.message || e)); return false; }
 }
 
-// kind: 'created' | 'delivered'. Сбой письма никогда не ломает заказ.
+// kind: 'delivered'. Письмо «Оплата получена» убрано 02.01.2027: на бесплатном Resend 100 писем в сутки. Сбой письма никогда не ломает заказ.
 export function sendOrderMail(env, orderId, kind, titleOf) {
   if (!env.RESEND_API_KEY) return;
   return defer(env, sendOrderMailNow(env, orderId, kind, titleOf));
@@ -42,13 +42,10 @@ async function sendOrderMailNow(env, orderId, kind, titleOf) {
     const en = o.lang === 'en';
     const what = en ? `<b>${esc(toEn(game))}</b>: ${esc(toEn(o.pkg_label))} · ${esc(o.price_kgs)} KGS` : `<b>${esc(game)}</b>: ${esc(o.pkg_label)} · ${esc(o.price_kgs)} сом`;
     if (en) {
-      if (kind === 'created') await sendMail(env, o.email, `Payment received, order ${o.id} is being delivered — diamond.kg`, layout('Payment received ✅', [what, 'Payment received, we are delivering your order. It usually takes 1–5 minutes; we will let you know when everything is delivered.'], o.id, true));
-      else if (kind === 'delivered') await sendMail(env, o.email, `Order ${o.id} delivered — diamond.kg`, layout('Order delivered ✅', o.delivery ? [what, 'Your code (redeem it in the game or on the game website):', '<b style="font-family:monospace;font-size:18px;word-break:break-all">' + esc(o.delivery).replace(/\n/g, '<br>') + '</b>', 'The code is also saved in your order on the site. Do not show it to anyone.'] : [what, 'The top-up is complete. If it is a code or key, it is shown in your order on the site.', 'If something did not arrive, message us on WhatsApp (contact below).'], o.id, true));
+      if (kind === 'delivered') await sendMail(env, o.email, `Order ${o.id} delivered — diamond.kg`, layout('Order delivered ✅', o.delivery ? [what, 'Your code (redeem it in the game or on the game website):', '<b style="font-family:monospace;font-size:18px;word-break:break-all">' + esc(o.delivery).replace(/\n/g, '<br>') + '</b>', 'The code is also saved in your order on the site. Do not show it to anyone.'] : [what, 'The top-up is complete. If it is a code or key, it is shown in your order on the site.', 'If something did not arrive, message us on WhatsApp (contact below).'], o.id, true));
       return;
     }
-    if (kind === 'created') {
-      await sendMail(env, o.email, `Оплата получена, заказ ${o.id} выдаётся — diamond.kg`, layout('Оплата получена ✅', [what, 'Оплата получена, выдаём заказ. Обычно это занимает 1–5 минут, мы напишем, когда всё будет выдано.'], o.id));
-    } else if (kind === 'delivered') {
+    if (kind === 'delivered') {
       await sendMail(env, o.email, `Заказ ${o.id} выдан — diamond.kg`, layout('Заказ выдан ✅', o.delivery ? [what, 'Ваш код (активируйте его в игре или на сайте игры):', '<b style="font-family:monospace;font-size:18px;word-break:break-all">' + esc(o.delivery).replace(/\n/g, '<br>') + '</b>', 'Код также сохранён в заказе на сайте. Никому его не показывайте.'] : [what, 'Пополнение выполнено. Если это код или ключ, он показан в заказе на сайте.', 'Если что-то не пришло, напишите нам в WhatsApp (контакт ниже).'], o.id));
     }
   } catch (e) { /* письмо не критично */ }

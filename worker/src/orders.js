@@ -363,7 +363,6 @@ export async function confirmOrder(env, id, byOwner = false, quiet = false) {
       region: o.region, offerId: o.offer_id, playerId: o.player_id, serverId: o.server_id, idempotencyKey: o.id,
     });
     await setStatus(env, id, { fz_order_id: fz.id || '', fz_status: fz.status || '' });
-    await sendOrderMail(env, id, 'created', gameTitle);
     if (o.method !== 'promo' && o.method !== 'Для себя') await tgNotifyOrder(env, id, 'paid', gameTitle); // «Оплата получена» клиенту в Telegram (если он в боте или привязал Telegram)
     await syncFromFz(env, { ...o, fz_order_id: fz.id }, fz);
     return { ok: true, fz_status: fz.status };

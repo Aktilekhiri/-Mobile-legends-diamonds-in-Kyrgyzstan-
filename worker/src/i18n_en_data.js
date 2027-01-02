@@ -1,5 +1,7 @@
 // АВТОГЕНЕРАЦИЯ из словаря сайта (i18n-en.js) + фраз бота. RU → EN для Telegram-бота, уведомлений и писем.
 export default {
+"✏️ Своё количество": "✏️ Custom amount",
+"Отправьте число от 50 до 10 000, например 55.": "Send a number from 50 to 10,000, for example 55.",
 "% на ходовые пакеты": "% on popular packages",
 "% на ходовые пакеты (четверг, суббота, воскресенье)": "% on popular packages (Thursday, Saturday, Sunday)",
 "%) зачислим на баланс сразу": "%) will be credited to your balance right away",

@@ -28,6 +28,14 @@ window.DK_I18N_EN = {
     [/(\d{1,2}) (янв|февр?|мар|апр|мая|май|июн|июл|авг|сент?|окт|нояб?|дек)\.?,?/g, function (m, a, b) { return a + " " + ({ "янв": "Jan", "фев": "Feb", "февр": "Feb", "мар": "Mar", "апр": "Apr", "мая": "May", "май": "May", "июн": "Jun", "июл": "Jul", "авг": "Aug", "сен": "Sep", "сент": "Sep", "окт": "Oct", "ноя": "Nov", "нояб": "Nov", "дек": "Dec" })[b] + ","; }]
   ],
   d: {
+"✏️ Своё количество": "✏️ Custom amount",
+"Напишите количество звёзд: от 50 до 10 000, например 55.": "Enter the number of stars: from 50 to 10,000, for example 55.",
+"для этого заказа не хватает. Оплатите по QR или пополните баланс кнопкой 💰 в шапке сайта.": "which is not enough for this order. Pay by QR or top up your balance with the 💰 button at the top of the site.",
+"Как оплатить? На балансе": "How would you like to pay? Your balance:",
+"⚡ По QR": "⚡ By QR",
+"оплачен с баланса. Остаток:": "has been paid from your balance. Remaining:",
+"Когда он будет выполнен, я напишу здесь.": "When it is completed, I'll write here.",
+"Связь прервалась. Заказ мог оформиться: сначала проверьте раздел «Заказы» и баланс, чтобы не заплатить дважды.": "The connection was lost. The order may have gone through: first check “Orders” and your balance so you don't pay twice.",
 "% на ходовые пакеты": "% on popular packages",
 "% на ходовые пакеты (четверг, суббота, воскресенье)": "% on popular packages (Thursday, Saturday, Sunday)",
 "%) зачислим на баланс сразу": "%) will be credited to your balance right away",

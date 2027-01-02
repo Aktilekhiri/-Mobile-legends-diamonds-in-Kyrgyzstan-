@@ -19,7 +19,7 @@ import { startFinikOrder, finikWebhook, cleanupFinik, finikReady, retryStuckFini
 import { loginWithTelegram, walletInfo, startTopup, startWalletOrder, makeLinkCode } from './wallet.js';
 import { aiChat, aiReady } from './aichat.js';
 import { SHOP } from './shop_data.js';
-import { syncAvailability, offKeys, getAuto, withAuto } from './avail.js';
+import { syncAvailability, offKeys, getAuto, withAuto, starsRate } from './avail.js';
 import { postComment, listComments } from './acomments.js';
 import { isBlockedIp, ipNet } from './blocklist.js';
 import { wishInfo, addWish } from './wish.js';
@@ -199,7 +199,7 @@ export default {
       // ИИ-чат: приём заказа в диалоге (история приходит с клиента, цены и оплата считаются на сервере)
       if (path === '/api/chat/status' && m === 'GET') return json(req, { enabled: aiReady(env), ai: aiReady(env), pay: finikReady(env) ? 'finik' : '' }, 200, { 'Cache-Control': 'public, max-age=60' });
       if (path === '/api/availability' && m === 'GET') return json(req, { off: await offKeys(env), promo: Object.fromEntries(Object.entries(await getAuto(env)).map(([k, v]) => [k, v[0]])) }, 200, { 'Cache-Control': 'public, max-age=60' });
-      if (path === '/api/chat/catalog' && m === 'GET') { const off = new Set(await offKeys(env)); await getAuto(env); return json(req, { shop: SHOP.map(withAuto).map(g => ({ ...g, packs: g.packs.filter(p => !off.has(g.id + ':' + p.k)) })).filter(g => g.packs.length && !off.has(g.id + ':*')) }, 200, { 'Cache-Control': 'public, max-age=60' }); }
+      if (path === '/api/chat/catalog' && m === 'GET') { const off = new Set(await offKeys(env)); await getAuto(env); return json(req, { shop: SHOP.map(withAuto).map(g => ({ ...g, packs: g.packs.filter(p => !off.has(g.id + ':' + p.k)), ...(g.id === 'tgstars' ? { rate: starsRate() } : {}) })).filter(g => g.packs.length && !off.has(g.id + ':*')) }, 200, { 'Cache-Control': 'public, max-age=60' }); }
       if (path === '/api/chat' && m === 'POST') {
         const b = await req.json().catch(() => ({}));
         const ip = req.headers.get('CF-Connecting-IP') || '';

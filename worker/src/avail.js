@@ -1,7 +1,7 @@
 // Автопроверка наличия паков у FazerCards. Раз в 15 минут (из cron) сверяем каталог поставщика с нашим.
 // Пак, которого нет у поставщика два раза подряд, скрывается на сайте и перестаёт приниматься в заказ; вернулся — включается сам.
 // Состояние хранится в таблице meta: avail_off (отключённые), avail_miss (счётчики пропаж), avail_forced (ручное «вернуть», 24 ч), avail_tpl (рабочий путь API), avail_cur (курсор).
-import { CATALOGS, OFF_PKGS, USD_KGS, saveCosts, catEntry } from './catalog.js';
+import { CATALOGS, OFF_PKGS, USD_KGS, saveCosts, catEntry, STARS_PRICE, STARS_MIN, STARS_MAX } from './catalog.js';
 import { SHOP } from './shop_data.js';
 import { fzCategoryOf, fzTypeOf, fzListOffers } from './fazercards.js';
 import { notify } from './notify.js';
@@ -50,6 +50,19 @@ async function saveAuto(env, m) { await setMeta(env, 'auto_price', JSON.stringif
 export function withAuto(g) {
   if (!g || !autoCache) return g;
   return { ...g, packs: g.packs.map(p => { const e = autoCache[g.id + '|' + p.k]; return e && e[0] > p.p ? { ...p, p: e[0] } : p; }) };
+}
+// Telegram Stars: любое количество от 50 до 10 000 (как на сайте); перед вызовом нужен getAuto
+export const starsRate = () => Math.max(STARS_PRICE, ((autoCache || {})['tgstars|50'] || [0])[0] / 50);
+export function starPack(q) {
+  q = Number(q);
+  return Number.isInteger(q) && q >= STARS_MIN && q <= STARS_MAX ? { k: String(q), l: q + ' звёзд', p: Math.ceil(q * starsRate() / 5) * 5, t: q } : null;
+}
+// «хочу 55 звёзд» → 55; вопросы («когда придут 55 звёзд?») не трогаем
+export function starsAsk(t) {
+  t = String(t || '');
+  if (/\?|не (приш|получ|дош)|^\s*(где|когда|почему|сколько|как)(\s|$)|статус|возврат|верн|dk-?\d/i.test(t)) return 0;
+  const m = t.match(/(?:^|\s)(\d[\d ]{0,6}\d)\s*(?:зв[её]зд|stars|⭐)/i) || t.match(/(?:^|\s)(?:зв[её]зд\S{0,3}|stars)\s+(\d{2,5})(?!\d)/i);
+  return m ? Number(m[1].replace(/ /g, '')) : 0;
 }
 // журнал дня для вечернего отчёта: p = закупка [утром, сейчас], s = пакеты, которые пропали или вернулись
 async function dayLog(env, drift, states) {
